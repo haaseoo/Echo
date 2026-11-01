@@ -3,3 +3,4 @@ apps/api/drizzle/meta
 apps/mobile/android
 apps/mobile/ios
 apps/mobile/.expo
+apps/mobile/expo-env.d.ts
