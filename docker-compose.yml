@@ -1,0 +1,22 @@
+# postgis/postgis 공식 이미지는 amd64 전용이라 ARM Mac과 Intel 환경을 모두 지원하는 이미지를 사용합니다.
+services:
+  db:
+    image: imresamu/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: echo
+      POSTGRES_PASSWORD: echo_dev
+      POSTGRES_DB: echo
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # PostgreSQL 18부터 데이터 볼륨 경로가 /var/lib/postgresql 입니다.
+      - echo_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U echo -d echo']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  echo_db_data:
