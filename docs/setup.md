@@ -62,9 +62,23 @@ pnpm android      # 에뮬레이터에 빌드 후 설치, 번들러까지 실행
 
 **iOS**: App Store에서 Xcode를 설치한 뒤 `pnpm ios`를 실행합니다. Xcode 없이 빌드하려면 EAS 클라우드 빌드를 사용합니다.
 
-**실기기**: `apps/mobile/.env.example`을 `apps/mobile/.env`로 복사하고 Mac의 LAN IP를 입력합니다.
+**실기기**: `apps/mobile/.env`에서 `EXPO_PUBLIC_API_URL`의 주석을 풀고 Mac의 LAN IP를 입력합니다.
 
-앱의 지도 탭에 `서버 정상 · PostGIS 3.6.x`가 표시되면 앱과 서버가 연결된 것입니다.
+개발 빌드의 지도 탭에 `서버 정상 · PostGIS 3.6.x`가 표시되면 앱과 서버가 연결된 것입니다.
+
+## 5. 카카오 지도 설정
+
+1. [카카오 개발자 콘솔](https://developers.kakao.com/console/app)에서 앱을 만들고 JavaScript 키를 확인합니다.
+2. 앱 설정에서 카카오맵 서비스를 활성화합니다.
+3. JavaScript SDK 도메인에 `https://localhost`를 등록합니다. 앱의 WebView가 이 출처로 지도를 불러옵니다.
+4. 키를 환경변수에 넣고 번들러를 다시 시작합니다.
+
+```sh
+cp apps/mobile/.env.example apps/mobile/.env   # EXPO_PUBLIC_KAKAO_MAP_JS_KEY 입력
+pnpm dev:mobile --clear
+```
+
+키는 앱 번들에 포함되는 공개 값이지만 `.env`에 두고 커밋하지 않습니다.
 
 ## 문제 해결
 
@@ -76,3 +90,5 @@ pnpm android      # 에뮬레이터에 빌드 후 설치, 번들러까지 실행
 | 앱에 `서버에 연결할 수 없음` 표시       | `pnpm dev:api` 실행 여부와 실기기의 `EXPO_PUBLIC_API_URL` 확인 |
 | `git`이 Xcode 라이선스 안내와 함께 실패 | `sudo xcodebuild -license`로 동의 (Xcode 설치 직후 필요)       |
 | 5432 포트 충돌                          | 로컬에서 실행 중인 다른 Postgres 종료                          |
+| `지도 키가 설정되지 않았습니다` 표시    | `apps/mobile/.env`의 키 확인 후 번들러 재시작                  |
+| `지도를 불러오지 못했습니다` 표시       | 5단계의 카카오맵 활성화, 도메인 등록, 네트워크 확인            |

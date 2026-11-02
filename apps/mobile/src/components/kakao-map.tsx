@@ -1,0 +1,126 @@
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+
+import { Colors, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  buildKakaoMapHtml,
+  KAKAO_MAP_BASE_URL,
+  parseKakaoMapMessage,
+  RECENTER_SCRIPT,
+  setLocationScript,
+  type Coordinates,
+} from '@/lib/kakao-map-html';
+
+const appKey = process.env.EXPO_PUBLIC_KAKAO_MAP_JS_KEY;
+const source = appKey ? { html: buildKakaoMapHtml(appKey), baseUrl: KAKAO_MAP_BASE_URL } : null;
+
+export type KakaoMapHandle = { recenter: () => void };
+
+type Props = {
+  location: Coordinates | null;
+  ref?: Ref<KakaoMapHandle>;
+};
+
+/** 지도 페이지 밖으로 이동하는 링크(카카오 로고 등)는 WebView가 아닌 외부 브라우저로 엽니다. */
+function handleNavigation({ url, isTopFrame }: ShouldStartLoadRequest) {
+  if (!isTopFrame || url === KAKAO_MAP_BASE_URL || url === `${KAKAO_MAP_BASE_URL}/`) return true;
+  if (url.startsWith('about:')) return true;
+  if (url.startsWith('https://')) void Linking.openURL(url);
+  return false;
+}
+
+export function KakaoMap({ location, ref }: Props) {
+  const theme = useTheme();
+  const webView = useRef<WebView<object>>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  // 값이 바뀌면 WebView를 새로 만들어 페이지를 다시 불러옵니다.
+  const [loadCount, setLoadCount] = useState(0);
+
+  const reload = () => {
+    setIsReady(false);
+    setHasError(false);
+    setLoadCount((count) => count + 1);
+  };
+
+  useImperativeHandle(ref, () => ({
+    recenter: () => webView.current?.injectJavaScript(RECENTER_SCRIPT),
+  }));
+
+  useEffect(() => {
+    if (isReady) webView.current?.injectJavaScript(setLocationScript(location));
+  }, [isReady, location]);
+
+  const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
+    const message = parseKakaoMapMessage(nativeEvent.data);
+    if (message?.type === 'ready') setIsReady(true);
+    if (message?.type === 'error') setHasError(true);
+  };
+
+  if (!source) {
+    return (
+      <View style={[styles.notice, { backgroundColor: theme.surface }]}>
+        <Text style={{ color: theme.text }}>지도 키가 설정되지 않았습니다.</Text>
+        <Text style={{ color: theme.textSecondary }}>
+          EXPO_PUBLIC_KAKAO_MAP_JS_KEY를 확인하세요.
+        </Text>
+      </View>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <View style={[styles.notice, { backgroundColor: theme.surface }]}>
+        <Text style={{ color: theme.text }}>지도를 불러오지 못했습니다.</Text>
+        <Pressable accessibilityRole="button" onPress={reload} style={styles.retry}>
+          <Text style={styles.retryLabel}>다시 시도</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    // 라이브러리 기본 제네릭(undefined)은 props를 never로 만들어 object를 명시합니다.
+    <WebView<object>
+      key={loadCount}
+      ref={webView}
+      source={source}
+      style={styles.map}
+      originWhitelist={['https://*', 'about:*']}
+      onShouldStartLoadWithRequest={handleNavigation}
+      onMessage={onMessage}
+      onError={() => setHasError(true)}
+      // 메모리 부족으로 페이지가 종료되면 빈 화면으로 남으므로 다시 불러옵니다.
+      onContentProcessDidTerminate={reload}
+      onRenderProcessGone={reload}
+      // 내 위치는 앱에서만 받아 전달합니다. 페이지에는 위치 API를 열지 않습니다.
+      geolocationEnabled={false}
+      setSupportMultipleWindows={false}
+      bounces={false}
+      scrollEnabled={false}
+      overScrollMode="never"
+      textZoom={100}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  map: { flex: 1 },
+  notice: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
+  retry: {
+    backgroundColor: Colors.brand,
+    borderRadius: 8,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  retryLabel: { color: '#FFFFFF', fontWeight: '600' },
+});
