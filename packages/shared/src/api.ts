@@ -1,0 +1,253 @@
+import { z } from 'zod';
+
+import { REACTION_KINDS } from './constants';
+
+/**
+ * /api/v1 공통 계약입니다. 필드는 camelCase, 시간은 UTC ISO 8601 문자열입니다.
+ * 성공: `{ data: ... }`, 실패: `{ error: { code, message } }`
+ */
+
+export const API_PREFIX = '/api/v1';
+
+export const errorCodeSchema = z.enum([
+  'VALIDATION_FAILED',
+  'UNAUTHENTICATED',
+  /** 액세스 토큰 만료. 리프레시 토큰으로 다시 발급받습니다. */
+  'TOKEN_EXPIRED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'OAUTH_FAILED',
+  'LOCATION_ACCURACY_LOW',
+  'LOCATION_UNSUPPORTED',
+  'LOCATION_OUT_OF_RANGE',
+  'MEMO_TOO_LONG',
+  'MEMO_EMPTY',
+  'IMAGE_UNSUPPORTED',
+  'RATE_LIMITED',
+  'MODERATION_BLOCKED',
+  'EDIT_WINDOW_CLOSED',
+  'MEMO_NOT_FOUND',
+  'MEMO_GONE',
+  'REQUEST_IN_PROGRESS',
+  /** 답장 대상이 같은 스레드의 공개 답장이 아님 */
+  'REPLY_NOT_FOUND',
+  'DUPLICATE_REPORT',
+  'SCRAP_NOT_ALLOWED',
+  'INTERNAL',
+]);
+export type ErrorCode = z.infer<typeof errorCodeSchema>;
+
+export const errorResponseSchema = z.object({
+  error: z.object({
+    code: errorCodeSchema,
+    message: z.string(),
+    retryAfterSeconds: z.number().int().optional(),
+    categories: z.array(z.string()).optional(),
+  }),
+});
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;
+
+/** 차단 판정 범주 */
+export const moderationCategorySchema = z.enum([
+  'personal_info',
+  'harassment',
+  'hate_threat',
+  'illegal',
+  'spam',
+]);
+export type ModerationCategory = z.infer<typeof moderationCategorySchema>;
+
+/**
+ * 위치는 항상 POST 본문으로만 보냅니다. URL과 쿼리스트링에 넣지 않습니다.
+ * accuracy는 기기가 보고한 수평 오차(미터)입니다.
+ */
+export const locationInputSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracy: z.number().nonnegative(),
+});
+export type LocationInput = z.infer<typeof locationInputSchema>;
+
+export const latLngSchema = z.object({ latitude: z.number(), longitude: z.number() });
+
+// ---- 인증 ----
+
+export const socialProviderSchema = z.enum(['kakao', 'naver']);
+export type SocialProvider = z.infer<typeof socialProviderSchema>;
+
+/** 계정에 연결된 로그인 수단. dev는 개발 환경 전용 로그인입니다 (운영 서버에서는 켤 수 없음). */
+export const accountProviderSchema = z.enum(['kakao', 'naver', 'dev']);
+export type AccountProvider = z.infer<typeof accountProviderSchema>;
+
+/** 개발용 로그인. 같은 이름이면 같은 개발 계정으로 로그인합니다. */
+export const devLoginRequestSchema = z.object({
+  name: z.string().regex(/^[a-z0-9-]{1,32}$/),
+});
+
+/** 앱이 카카오·네이버 SDK로 받은 액세스 토큰을 서버에 보내면, 서버가 검증 후 Echo 토큰을 발급합니다. */
+export const socialLoginRequestSchema = z.object({ accessToken: z.string().min(1) });
+export const refreshRequestSchema = z.object({ refreshToken: z.string().min(1) });
+
+export const authTokensSchema = z.object({
+  accessToken: z.string(),
+  accessTokenExpiresAt: z.iso.datetime(),
+  refreshToken: z.string(),
+  refreshTokenExpiresAt: z.iso.datetime(),
+  /** 탈퇴 유예 기간에 다시 로그인해 계정이 복구되었는지 */
+  restored: z.boolean(),
+});
+export type AuthTokens = z.infer<typeof authTokensSchema>;
+
+export const meSchema = z.object({
+  providers: z.array(accountProviderSchema),
+  createdAt: z.iso.datetime(),
+  notifyReplies: z.boolean(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+// ---- 메모 ----
+
+export const createMemoRequestSchema = z.object({
+  body: z.string(),
+  scrapAllowed: z.boolean().default(true),
+  location: locationInputSchema,
+});
+export type CreateMemoRequest = z.input<typeof createMemoRequestSchema>;
+
+export const updateMemoRequestSchema = z
+  .object({ body: z.string().optional(), scrapAllowed: z.boolean().optional() })
+  .refine((value) => value.body !== undefined || value.scrapAllowed !== undefined, {
+    message: '수정할 항목이 없습니다.',
+  });
+export type UpdateMemoRequest = z.infer<typeof updateMemoRequestSchema>;
+
+export const locationRequestSchema = z.object({ location: locationInputSchema });
+
+/** 격자 ID도 위치 정보이므로 URL이 아니라 본문으로 받습니다 (요청 로그에 경로가 남음). */
+export const memoListRequestSchema = z.object({
+  gridId: z.string(),
+  location: locationInputSchema,
+  cursor: z.string().optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+export const memoSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  /** 스레드 안에서만 쓰는 익명 닉네임. 탈퇴한 작성자는 "탈퇴한 사용자" */
+  nickname: z.string(),
+  isMine: z.boolean(),
+  scrapAllowed: z.boolean(),
+  edited: z.boolean(),
+  /** 공개되는 작성 시각은 날짜만 표기합니다 (한국 시간, YYYY-MM-DD). */
+  createdDate: z.iso.date(),
+  /** 시 단위로 내림한 만료 시각 */
+  expiresAt: z.iso.datetime(),
+  gridId: z.string(),
+});
+export type Memo = z.infer<typeof memoSchema>;
+
+export const memoPageSchema = z.object({
+  items: z.array(memoSchema),
+  nextCursor: z.string().nullable(),
+});
+export type MemoPage = z.infer<typeof memoPageSchema>;
+
+/** 작성·수정 결과. 보류와 오류는 held, 차단은 MODERATION_BLOCKED 오류로 응답합니다. */
+export const memoWriteResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('published'), memo: memoSchema }),
+  z.object({ status: z.literal('held') }),
+]);
+export type MemoWriteResult = z.infer<typeof memoWriteResultSchema>;
+
+// ---- 답장·반응 ----
+
+export const reactionKindSchema = z.enum(REACTION_KINDS);
+export type ReactionKind = z.infer<typeof reactionKindSchema>;
+
+/** 종류별 개수와 내 반응. 누가 눌렀는지는 공개하지 않습니다. */
+export const reactionSummarySchema = z.object({
+  counts: z.object({ hug_heart: z.number().int(), paw: z.number().int(), rose: z.number().int() }),
+  mine: reactionKindSchema.nullable(),
+});
+export type ReactionSummary = z.infer<typeof reactionSummarySchema>;
+
+/**
+ * 스레드 안의 답장. 들여쓰기 없이 시간순으로 보여 주고, 답장의 답장은 대상 요약(parent)으로 표시합니다.
+ * 닉네임은 스레드 안에서만 쓰며, 원본 작성자는 isAuthor로 "작성자"를 표시합니다.
+ */
+export const replySchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  nickname: z.string(),
+  isMine: z.boolean(),
+  isAuthor: z.boolean(),
+  parent: z.object({ id: z.string(), nickname: z.string(), excerpt: z.string() }).nullable(),
+  /** 날짜만 표기합니다 (한국 시간, YYYY-MM-DD). */
+  createdDate: z.iso.date(),
+});
+export type Reply = z.infer<typeof replySchema>;
+
+export const replyPageSchema = z.object({
+  items: z.array(replySchema),
+  nextCursor: z.string().nullable(),
+});
+export type ReplyPage = z.infer<typeof replyPageSchema>;
+
+/**
+ * 상세·답장 요청의 위치. 처음에는 같은 격자 안에서 위치 인증이 필요하고,
+ * 이미 답장이 공개된 참여자는 장소를 벗어나도(알림에서 재진입) 위치 없이 접근할 수 있습니다.
+ */
+export const threadRequestSchema = z.object({ location: locationInputSchema.optional() });
+
+export const replyListRequestSchema = threadRequestSchema.extend({
+  cursor: z.string().optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+export const createReplyRequestSchema = threadRequestSchema.extend({
+  body: z.string(),
+  /** 답장의 답장이면 대상 답장 ID. 같은 스레드의 답장만 가리킬 수 있습니다. */
+  parentReplyId: z.uuid().optional(),
+});
+export type CreateReplyRequest = z.infer<typeof createReplyRequestSchema>;
+
+/** kind가 null이면 내 반응을 취소합니다. */
+export const setReactionRequestSchema = threadRequestSchema.extend({
+  kind: reactionKindSchema.nullable(),
+});
+
+/** 상세 화면: 메모, 반응, 답장 미리보기(앞에서부터 REPLY_PREVIEW_COUNT개)와 전체 답장 수 */
+export const memoThreadSchema = z.object({
+  memo: memoSchema,
+  reactions: reactionSummarySchema,
+  replies: replyPageSchema,
+  replyCount: z.number().int(),
+  /** 내 스크랩북에 보관했는지 (개수는 공개하지 않습니다) */
+  scrapped: z.boolean(),
+});
+
+export const scrapResultSchema = z.object({ scrapped: z.boolean() });
+export type ScrapResult = z.infer<typeof scrapResultSchema>;
+export type MemoThread = z.infer<typeof memoThreadSchema>;
+
+/** 답장 작성 결과. 공개되면 늘어난 공개 만료 시각(시 단위 내림)을 함께 줍니다. */
+export const replyWriteResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('published'), reply: replySchema, expiresAt: z.iso.datetime() }),
+  z.object({ status: z.literal('held') }),
+]);
+export type ReplyWriteResult = z.infer<typeof replyWriteResultSchema>;
+
+export const nearbyCellSchema = z.object({
+  gridId: z.string(),
+  center: latLngSchema,
+  count: z.number().int().positive(),
+  /** 사용자가 이 격자 안에 있어 본문을 열람할 수 있는지 */
+  accessible: z.boolean(),
+});
+
+export const nearbyResponseSchema = z.object({
+  currentGridId: z.string(),
+  cells: z.array(nearbyCellSchema),
+});
+export type NearbyResponse = z.infer<typeof nearbyResponseSchema>;
