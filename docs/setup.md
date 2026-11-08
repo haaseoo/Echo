@@ -32,6 +32,16 @@ pnpm install
 cp .env.example .env
 ```
 
+`.env`의 `JWT_SECRET`에 32자 이상 무작위 값을 넣습니다. 비어 있으면 서버가 시작되지 않습니다.
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+`GEMINI_API_KEY`가 비어 있으면 AI 판정을 할 수 없어 모든 메모가 보류됩니다. `KAKAO_APP_ID`가 비어 있으면 카카오 로그인을 거절합니다.
+
+소셜 로그인 키 없이 앱에서 메모 작성을 확인하려면 `DEV_LOGIN_ENABLED=true`로 둡니다. Gemini 키 없이 게시까지 확인하려면 `DEV_AUTO_PUBLISH=true`도 둡니다(규칙 필터만 통과하면 공개). 작성 화면에 `개발용 계정으로 로그인` 버튼이 나타납니다(개발 빌드에서만). 운영 서버에서는 켜지 않습니다.
+
 ## 3. DB와 서버 실행
 
 ```sh
@@ -82,13 +92,17 @@ pnpm dev:mobile --clear
 
 ## 문제 해결
 
-| 증상                                    | 해결                                                           |
-| --------------------------------------- | -------------------------------------------------------------- |
-| `Cannot connect to the Docker daemon`   | `colima start`                                                 |
-| `docker: unknown command: compose`      | 1단계의 `~/.docker/config.json` 설정 확인                      |
-| `/health`가 503 반환                    | `pnpm db:up && pnpm db:migrate`                                |
-| 앱에 `서버에 연결할 수 없음` 표시       | `pnpm dev:api` 실행 여부와 실기기의 `EXPO_PUBLIC_API_URL` 확인 |
-| `git`이 Xcode 라이선스 안내와 함께 실패 | `sudo xcodebuild -license`로 동의 (Xcode 설치 직후 필요)       |
-| 5432 포트 충돌                          | 로컬에서 실행 중인 다른 Postgres 종료                          |
-| `지도 키가 설정되지 않았습니다` 표시    | `apps/mobile/.env`의 키 확인 후 번들러 재시작                  |
-| `지도를 불러오지 못했습니다` 표시       | 5단계의 카카오맵 활성화, 도메인 등록, 네트워크 확인            |
+| 증상                                      | 해결                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| `Cannot connect to the Docker daemon`     | `colima start`                                                    |
+| `docker: unknown command: compose`        | 1단계의 `~/.docker/config.json` 설정 확인                         |
+| `/health`가 503 반환                      | `pnpm db:up && pnpm db:migrate`                                   |
+| 서버 시작 시 `JWT_SECRET` 오류            | 2단계의 `JWT_SECRET` 설정 확인                                    |
+| API 테스트가 `relation does not exist`    | `pnpm db:migrate`로 최신 마이그레이션 적용                        |
+| `서버의 개발용 로그인이 꺼져 있어요` 표시 | 루트 `.env`의 `DEV_LOGIN_ENABLED=true` 후 `pnpm dev:api` 재시작   |
+| 라우트 파일을 옮긴 뒤 빈 화면             | 개발 메뉴에서 Reload (Fast Refresh가 라우트 이동을 반영하지 못함) |
+| 앱에 `서버에 연결할 수 없음` 표시         | `pnpm dev:api` 실행 여부와 실기기의 `EXPO_PUBLIC_API_URL` 확인    |
+| `git`이 Xcode 라이선스 안내와 함께 실패   | `sudo xcodebuild -license`로 동의 (Xcode 설치 직후 필요)          |
+| 5432 포트 충돌                            | 로컬에서 실행 중인 다른 Postgres 종료                             |
+| `지도 키가 설정되지 않았습니다` 표시      | `apps/mobile/.env`의 키 확인 후 번들러 재시작                     |
+| `지도를 불러오지 못했습니다` 표시         | 5단계의 카카오맵 활성화, 도메인 등록, 네트워크 확인               |

@@ -11,7 +11,7 @@
 | `apps/mobile`     | React Native 앱 (Expo Dev Client, Expo Router) |
 | `apps/api`        | Express API 서버, Drizzle 마이그레이션         |
 | `packages/shared` | 앱과 서버가 함께 쓰는 상수와 zod 스키마        |
-| `docs`            | 제품 기준 문서, 설치 절차                      |
+| `docs`            | 정책 결정, 아키텍처, API 명세, 설치 절차       |
 
 ## 빠른 시작
 
@@ -19,7 +19,7 @@
 
 ```sh
 pnpm install
-cp .env.example .env
+cp .env.example .env   # JWT_SECRET 입력
 pnpm db:up && pnpm db:migrate
 pnpm dev:api      # http://localhost:4000/health
 pnpm dev:mobile   # 다른 터미널에서 실행
@@ -41,5 +41,7 @@ pnpm dev:mobile   # 다른 터미널에서 실행
 
 ## 문서
 
-- [제품 기준 문서](docs/product-baseline.md): 서비스 규칙과 1·2차 설계의 차이
+- [MVP 정책 결정](docs/decisions/mvp-policies.md): 서비스 규칙과 단계별 구현 상태 (구현 기준)
+- [ERD](docs/architecture/erd.md), [DB 스키마](docs/architecture/database-schema.md), [API 명세](docs/api/openapi.yaml)
+- [제품 기준 문서](docs/product-baseline.md): 1·2차 설계 배경 자료
 - [기여 가이드](CONTRIBUTING.md): 브랜치, 커밋, 리뷰 규칙
