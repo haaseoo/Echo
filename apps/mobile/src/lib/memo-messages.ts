@@ -1,0 +1,136 @@
+import {
+  countCharacters,
+  MEMO_MAX_LENGTH,
+  normalizeBody,
+  PROVISIONAL,
+  type ModerationCategory,
+} from '@echo/shared';
+
+/** 차단 사유 범주를 사용자에게 보여 줄 말로 바꿉니다. */
+export const CATEGORY_LABELS: Record<ModerationCategory, string> = {
+  personal_info: '개인정보나 위치 노출',
+  harassment: '특정인을 향한 괴롭힘이나 욕설',
+  hate_threat: '혐오 표현이나 위협',
+  illegal: '불법행위 조장',
+  spam: '광고나 도배',
+};
+
+/** 작성 화면의 글자 수 상태. 서버와 같은 방식(앞뒤 공백 제거, 코드 포인트)으로 셉니다. */
+export function bodyStatus(text: string) {
+  const length = countCharacters(normalizeBody(text));
+  return {
+    length,
+    tooLong: length > MEMO_MAX_LENGTH,
+    canSubmit: length > 0 && length <= MEMO_MAX_LENGTH,
+    label: `${length} / ${MEMO_MAX_LENGTH}`,
+  };
+}
+
+/** 게시 전에 기기에서 먼저 확인하는 GPS 정확도. 최종 판단은 서버가 합니다. */
+export function isAccuracyEnough(accuracy: number | null | undefined): boolean {
+  return (
+    typeof accuracy === 'number' &&
+    Number.isFinite(accuracy) &&
+    accuracy <= PROVISIONAL.GPS_ACCURACY_MAX_METERS
+  );
+}
+
+/** 작성 실패를 안내 문구로 바꿉니다. 서버 메시지보다 화면 맥락에 맞는 문장을 우선합니다. */
+export function writeErrorMessage(error: {
+  code: string;
+  message: string;
+  retryAfterSeconds?: number;
+}): string {
+  switch (error.code) {
+    case 'NETWORK':
+      return '서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
+    case 'RATE_LIMITED':
+      return error.retryAfterSeconds
+        ? `메모는 1분에 한 번 남길 수 있어요. ${error.retryAfterSeconds}초 뒤에 다시 시도해 주세요.`
+        : '메모는 1분에 한 번 남길 수 있어요.';
+    case 'LOCATION_ACCURACY_LOW':
+      return '위치가 정확하지 않아요. 하늘이 보이는 곳에서 잠시 후 다시 시도해 주세요.';
+    case 'LOCATION_UNSUPPORTED':
+      return '지금 위치는 서비스 지역이 아니에요.';
+    case 'UNAUTHENTICATED':
+    case 'TOKEN_EXPIRED':
+      return '로그인이 필요해요.';
+    case 'REQUEST_IN_PROGRESS':
+      return '이전 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요.';
+    case 'MEMO_EMPTY':
+    case 'MEMO_TOO_LONG':
+      return error.message;
+    default:
+      return '메모를 남기지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
+
+/** 스크랩 실패 안내 */
+export function scrapErrorMessage(error: { code: string; message: string }): string {
+  switch (error.code) {
+    case 'SCRAP_NOT_ALLOWED':
+      return '작성자가 스크랩을 허용하지 않은 메모예요.';
+    case 'LOCATION_OUT_OF_RANGE':
+      return '메모가 있는 장소 안에서 스크랩할 수 있어요.';
+    case 'MEMO_GONE':
+      return '공개가 끝난 메모라 스크랩할 수 없어요.';
+    case 'NETWORK':
+      return writeErrorMessage(error);
+    default:
+      return '스크랩하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
+
+/** 답장 작성 실패 안내 */
+export function replyErrorMessage(error: {
+  code: string;
+  message: string;
+  categories?: ModerationCategory[];
+}): string {
+  switch (error.code) {
+    case 'MODERATION_BLOCKED': {
+      const reasons = (error.categories ?? []).map((category) => CATEGORY_LABELS[category]);
+      return `답장할 수 없는 내용이 있어요${reasons.length ? `: ${reasons.join(', ')}` : '.'}`;
+    }
+    case 'LOCATION_OUT_OF_RANGE':
+      return '처음 답장은 메모가 있는 장소 안에서만 남길 수 있어요.';
+    case 'MEMO_GONE':
+      return '공개가 끝난 메모라 답장할 수 없어요.';
+    case 'REPLY_NOT_FOUND':
+      return '답장할 대상을 찾을 수 없어요.';
+    case 'NETWORK':
+    case 'LOCATION_ACCURACY_LOW':
+    case 'LOCATION_UNSUPPORTED':
+    case 'UNAUTHENTICATED':
+    case 'TOKEN_EXPIRED':
+    case 'REQUEST_IN_PROGRESS':
+    case 'MEMO_EMPTY':
+    case 'MEMO_TOO_LONG':
+      return writeErrorMessage(error);
+    default:
+      return '답장을 남기지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
+
+/** 메모 목록을 불러오지 못했을 때 안내 */
+export function readErrorMessage(error: { code: string; message: string }): string {
+  switch (error.code) {
+    case 'LOCATION_OUT_OF_RANGE':
+      return '이 장소를 벗어나 메모를 볼 수 없어요. 메모가 있는 칸 안으로 가면 열려요.';
+    case 'LOCATION_ACCURACY_LOW':
+      return '위치가 정확하지 않아요. 잠시 후 다시 시도해 주세요.';
+    case 'MEMO_GONE':
+      return '공개가 끝난 메모예요.';
+    case 'MEMO_NOT_FOUND':
+      return '메모를 찾을 수 없어요.';
+    case 'LOCATION_UNSUPPORTED':
+      return '지금 위치는 서비스 지역이 아니에요.';
+    case 'NETWORK':
+      return '서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
+    case 'UNAUTHENTICATED':
+    case 'TOKEN_EXPIRED':
+      return '메모를 보려면 로그인이 필요해요.';
+    default:
+      return '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}

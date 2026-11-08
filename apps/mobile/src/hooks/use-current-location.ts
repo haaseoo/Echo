@@ -5,6 +5,9 @@ import { AppState, Linking } from 'react-native';
 
 import type { Coordinates } from '@/lib/kakao-map-html';
 
+/** 기기 위치와 수평 오차(미터). 오차를 알 수 없으면 null입니다. */
+export type DeviceLocation = Coordinates & { accuracy: number | null };
+
 type LocationStatus = 'checking' | 'granted' | 'denied' | 'unavailable';
 
 /**
@@ -13,7 +16,7 @@ type LocationStatus = 'checking' | 'granted' | 'denied' | 'unavailable';
  */
 export function useCurrentLocation() {
   const [status, setStatus] = useState<LocationStatus>('checking');
-  const [location, setLocation] = useState<Coordinates | null>(null);
+  const [location, setLocation] = useState<DeviceLocation | null>(null);
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
@@ -59,7 +62,12 @@ export function useCurrentLocation() {
           setStatus('granted');
           const next = await Location.watchPositionAsync(
             { accuracy: Location.Accuracy.High, distanceInterval: 10 },
-            ({ coords }) => setLocation({ latitude: coords.latitude, longitude: coords.longitude }),
+            ({ coords }) =>
+              setLocation({
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                accuracy: coords.accuracy ?? null,
+              }),
             () => setStatus('unavailable'),
           );
           if (shouldRun) subscription = next;

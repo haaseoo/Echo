@@ -16,6 +16,15 @@ export const Colors = {
   },
 } as const;
 
+/**
+ * 글꼴은 iOS·Android 모두 Pretendard이며 굵기는 두 가지만 씁니다.
+ * fontWeight 대신 이 이름을 fontFamily로 지정합니다.
+ */
+export const Fonts = {
+  regular: 'Pretendard-Regular',
+  semiBold: 'Pretendard-SemiBold',
+} as const;
+
 export const Spacing = {
   one: 4,
   two: 8,

@@ -5,13 +5,17 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 
 import { Colors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { GridOverlay } from '@/lib/grid-overlay';
 import {
   buildKakaoMapHtml,
   KAKAO_MAP_BASE_URL,
   parseKakaoMapMessage,
   RECENTER_SCRIPT,
   setLocationScript,
+  setGridScript,
+  setPinsScript,
   type Coordinates,
+  type MemoPin,
 } from '@/lib/kakao-map-html';
 
 const appKey = process.env.EXPO_PUBLIC_KAKAO_MAP_JS_KEY;
@@ -21,6 +25,10 @@ export type KakaoMapHandle = { recenter: () => void };
 
 type Props = {
   location: Coordinates | null;
+  pins?: readonly MemoPin[];
+  /** 내 주변 100m 격자. 내가 있는 칸이 바뀔 때만 새 값을 넘깁니다. */
+  grid?: GridOverlay | null;
+  onPinPress?: (cell: { column: number; row: number }) => void;
   ref?: Ref<KakaoMapHandle>;
 };
 
@@ -32,7 +40,9 @@ function handleNavigation({ url, isTopFrame }: ShouldStartLoadRequest) {
   return false;
 }
 
-export function KakaoMap({ location, ref }: Props) {
+const NO_PINS: readonly MemoPin[] = [];
+
+export function KakaoMap({ location, pins = NO_PINS, grid = null, onPinPress, ref }: Props) {
   const theme = useTheme();
   const webView = useRef<WebView<object>>(null);
   const [isReady, setIsReady] = useState(false);
@@ -54,10 +64,19 @@ export function KakaoMap({ location, ref }: Props) {
     if (isReady) webView.current?.injectJavaScript(setLocationScript(location));
   }, [isReady, location]);
 
+  useEffect(() => {
+    if (isReady) webView.current?.injectJavaScript(setPinsScript(pins));
+  }, [isReady, pins]);
+
+  useEffect(() => {
+    if (isReady) webView.current?.injectJavaScript(setGridScript(grid));
+  }, [isReady, grid]);
+
   const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
     const message = parseKakaoMapMessage(nativeEvent.data);
     if (message?.type === 'ready') setIsReady(true);
     if (message?.type === 'error') setHasError(true);
+    if (message?.type === 'pin') onPinPress?.({ column: message.column, row: message.row });
   };
 
   if (!source) {
