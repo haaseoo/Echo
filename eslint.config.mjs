@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/dist/**',
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
+      'docs/brand/**',
     ],
   },
   js.configs.recommended,

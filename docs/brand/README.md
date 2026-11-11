@@ -10,15 +10,15 @@
 
 ## 로고
 
-| 파일 | 용도 |
-| --- | --- |
-| `logo/full-color.svg` | 기본 가로형 (흰 바탕) |
-| `logo/full-color-dark.svg` | 어두운 바탕 |
-| `logo/master-lockup-stacked.svg` | 세로형 |
-| `logo/symbol-only.svg` | 심볼만 |
-| `logo/master-symbol-small.svg` | 32px 이하용 심볼 (핀 하나) |
-| `logo/app-icon-512.svg` | 앱 아이콘 원본 |
-| `logo/one-color-*.svg` | 단색 |
+| 파일                             | 용도                       |
+| -------------------------------- | -------------------------- |
+| `logo/full-color.svg`            | 기본 가로형 (흰 바탕)      |
+| `logo/full-color-dark.svg`       | 어두운 바탕                |
+| `logo/master-lockup-stacked.svg` | 세로형                     |
+| `logo/symbol-only.svg`           | 심볼만                     |
+| `logo/master-symbol-small.svg`   | 32px 이하용 심볼 (핀 하나) |
+| `logo/app-icon-512.svg`          | 앱 아이콘 원본             |
+| `logo/one-color-*.svg`           | 단색                       |
 
 - 워드마크는 Pretendard Bold(700)를 아웃라인한 것입니다. 앱 UI 글꼴은 지금처럼 Pretendard 400·600 두 굵기만 씁니다.
 - 32px 이하에서는 뒤 핀이 뭉개지므로 핀 하나짜리 작은 심볼을 씁니다.
@@ -27,11 +27,11 @@
 
 ## 컬러
 
-| 이름 | HEX | 용도 |
-| --- | --- | --- |
-| 에코 그린 | `#00A466` | 로고, 주요 버튼, 지도 핀 |
+| 이름        | HEX       | 용도                       |
+| ----------- | --------- | -------------------------- |
+| 에코 그린   | `#00A466` | 로고, 주요 버튼, 지도 핀   |
 | 메아리 민트 | `#8EDDB8` | 심볼의 뒤 핀, 넓은 배경 톤 |
-| 에코 그레이 | `#1E2421` | 워드마크, 본문 |
+| 에코 그레이 | `#1E2421` | 워드마크, 본문             |
 
 코랄(`#F27575`)은 메인 색으로 쓰지 않습니다. 단계별 색과 라이트·다크 역할은 `tokens/`에 있습니다(`tokens.css`, `tokens.scss`, `tokens.dtcg.json`, `tailwind.palette.js`).
 
