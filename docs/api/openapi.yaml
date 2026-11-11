@@ -416,12 +416,7 @@ paths:
                     properties:
                       status: { const: published }
                       reply: { $ref: '#/components/schemas/Reply' }
-                      expiresAt:
-                        {
-                          type: string,
-                          format: date-time,
-                          description: 늘어난 만료 시각(시 단위 내림),
-                        }
+                      expiresAt: { type: string, format: date-time, description: 늘어난 만료 시각 }
         '202':
           description: 보류 (검토함에만 저장, 공개 안 함)
           content:
@@ -637,7 +632,7 @@ components:
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
         accuracy:
-          { type: number, minimum: 0, description: 기기가 보고한 수평 오차(m). 50m 초과면 거절 }
+          { type: number, minimum: 0, description: 기기가 보고한 수평 오차(m). 65m 초과면 거절 }
 
     LocationRequest:
       type: object
@@ -685,7 +680,7 @@ components:
         scrapAllowed: { type: boolean }
         edited: { type: boolean }
         createdDate: { type: string, format: date, description: 한국 시간 기준 날짜만 }
-        expiresAt: { type: string, format: date-time, description: 시 단위로 내림한 만료 시각 }
+        expiresAt: { type: string, format: date-time, description: 만료 시각 }
         gridId: { type: string }
 
     ThreadRequest:

@@ -32,14 +32,6 @@ export function extendedExpiry(
   return new Date(Math.min(extended, maxExpiry(current.publishedAt).getTime()));
 }
 
-/**
- * 공개 응답에 넣는 만료 시각입니다. 정확한 값은 공개 시각을 역산할 수 있으므로 시 단위로 내림합니다.
- * 접근 차단은 항상 DB의 정확한 만료 시각으로 판단합니다.
- */
-export function publicExpiry(expiresAt: Date): Date {
-  return new Date(Math.floor(expiresAt.getTime() / HOUR_MS) * HOUR_MS);
-}
-
 // 앱(Hermes)도 이 패키지를 불러오므로, 모듈을 불러올 때가 아니라 처음 사용할 때 만듭니다.
 let dateFormatter: Intl.DateTimeFormat | undefined;
 

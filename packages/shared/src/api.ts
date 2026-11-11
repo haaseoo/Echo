@@ -141,7 +141,7 @@ export const memoSchema = z.object({
   edited: z.boolean(),
   /** 공개되는 작성 시각은 날짜만 표기합니다 (한국 시간, YYYY-MM-DD). */
   createdDate: z.iso.date(),
-  /** 시 단위로 내림한 만료 시각 */
+  /** 공개 만료 시각 */
   expiresAt: z.iso.datetime(),
   gridId: z.string(),
 });
@@ -232,7 +232,7 @@ export const scrapResultSchema = z.object({ scrapped: z.boolean() });
 export type ScrapResult = z.infer<typeof scrapResultSchema>;
 export type MemoThread = z.infer<typeof memoThreadSchema>;
 
-/** 답장 작성 결과. 공개되면 늘어난 공개 만료 시각(시 단위 내림)을 함께 줍니다. */
+/** 답장 작성 결과. 공개되면 늘어난 공개 만료 시각을 함께 줍니다. */
 export const replyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('published'), reply: replySchema, expiresAt: z.iso.datetime() }),
   z.object({ status: z.literal('held') }),

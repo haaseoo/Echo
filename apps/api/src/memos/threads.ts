@@ -1,7 +1,6 @@
 import {
   displayDate,
   extendedExpiry,
-  publicExpiry,
   REACTION_KINDS,
   REPLY_MAX_LENGTH,
   REPLY_PREVIEW_COUNT,
@@ -468,7 +467,7 @@ export function createThreadService({ db, now, moderate }: Deps) {
                 data: {
                   status: 'published',
                   reply: toReply(row!, userId),
-                  expiresAt: publicExpiry(expiresAt).toISOString(),
+                  expiresAt: expiresAt.toISOString(),
                 },
               },
             };

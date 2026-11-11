@@ -18,9 +18,9 @@ describe('작성 화면 글자 수', () => {
 });
 
 describe('위치 정확도', () => {
-  it('오차 50m 이하만 충분하다고 본다', () => {
-    expect(isAccuracyEnough(50)).toBe(true);
-    expect(isAccuracyEnough(51)).toBe(false);
+  it('오차 65m 이하만 충분하다고 본다', () => {
+    expect(isAccuracyEnough(65)).toBe(true);
+    expect(isAccuracyEnough(66)).toBe(false);
     expect(isAccuracyEnough(null)).toBe(false);
     expect(isAccuracyEnough(Number.NaN)).toBe(false);
   });

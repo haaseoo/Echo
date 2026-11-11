@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { countCharacters } from './text';
-import { displayDate, extendedExpiry, initialExpiry, isExpired, publicExpiry } from './ttl';
+import { displayDate, extendedExpiry, initialExpiry, isExpired } from './ttl';
 
 const HOUR = 60 * 60 * 1000;
 const publishedAt = new Date('2026-11-07T03:00:00.000Z');
@@ -37,12 +37,6 @@ describe('공개 시간', () => {
     expect(isExpired(expiresAt, new Date(expiresAt.getTime() - 1))).toBe(false);
     expect(isExpired(expiresAt, expiresAt)).toBe(true);
     expect(extendedExpiry({ publishedAt, expiresAt }, expiresAt)).toBeNull();
-  });
-
-  it('공개 응답의 만료 시각은 시 단위로 내림한다', () => {
-    expect(publicExpiry(new Date('2026-11-08T03:42:17.123Z')).toISOString()).toBe(
-      '2026-11-08T03:00:00.000Z',
-    );
   });
 
   it('날짜는 한국 시간 기준으로 표시한다', () => {

@@ -10,7 +10,6 @@ import {
   normalizeBody,
   parseGridId,
   PROVISIONAL,
-  publicExpiry,
   type CreateMemoRequest,
   type LocationInput,
   type Memo,
@@ -113,7 +112,7 @@ export function toMemo(row: MemoRow, viewerId: string): Memo {
     scrapAllowed: row.scrapAllowed,
     edited: row.editedAt !== null,
     createdDate: displayDate(row.publishedAt),
-    expiresAt: publicExpiry(row.expiresAt).toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
     gridId: row.gridId ?? '',
   };
 }

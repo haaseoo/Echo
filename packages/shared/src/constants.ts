@@ -53,8 +53,11 @@ export const DISPLAY_TIME_ZONE = 'Asia/Seoul';
  * docs/decisions/mvp-policies.md의 "확정 필요" 목록과 함께 관리합니다.
  */
 export const PROVISIONAL = {
-  /** 이 값보다 GPS 오차가 크면 위치 인증을 거절하고 재시도를 안내합니다. */
-  GPS_ACCURACY_MAX_METERS: 50,
+  /**
+   * 이 값보다 GPS 오차가 크면 위치 인증을 거절하고 재시도를 안내합니다.
+   * iPhone이 실내에서 Wi-Fi로 위치를 잡을 때 흔히 보고하는 65m를 받아들이도록 정했습니다.
+   */
+  GPS_ACCURACY_MAX_METERS: 65,
   /** 지도에 핀(개수만)을 보여 주는 범위. 현재 격자에서 가로·세로 이 칸 수까지 조회합니다. */
   NEARBY_PIN_RADIUS_CELLS: 10,
   /** 만료된 공개 메모 행을 완전히 지우기까지의 기간 (노션 "7일 후 완전소멸"을 공개 잔여 데이터에만 적용) */

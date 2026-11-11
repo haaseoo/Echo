@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: Spacing.four },
   post: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, gap: Spacing.three },
   // 본문과 답장 목록을 나누는 화면 너비의 굵은 바
-  divider: { height: 4 },
+  divider: { height: 3 },
   replies: { paddingHorizontal: Spacing.three },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   // 닉네임은 바로 아래 본문과 같은 크기로 씁니다.
