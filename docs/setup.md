@@ -70,9 +70,9 @@ pnpm android      # 에뮬레이터에 빌드 후 설치, 번들러까지 실행
 
 이후 일상 개발에서는 `pnpm dev:mobile`만 실행하면 됩니다.
 
-**iOS**: App Store에서 Xcode를 설치한 뒤 `pnpm ios`를 실행합니다. Xcode 없이 빌드하려면 EAS 클라우드 빌드를 사용합니다.
+**iOS**: App Store에서 Xcode를 설치한 뒤 `pnpm ios`를 실행합니다. Xcode 없이 빌드하려면 EAS 클라우드 빌드를 사용합니다. 실기기에 설치하려면 `apps/mobile/.env`의 `APPLE_TEAM_ID`에 본인 Apple 개발자 계정의 Team ID를 넣습니다. 이 값은 `app.config.ts`에서 읽으며 커밋하지 않습니다.
 
-**실기기**: `apps/mobile/.env`에서 `EXPO_PUBLIC_API_URL`의 주석을 풀고 Mac의 LAN IP를 입력합니다.
+**실기기**: 따로 설정하지 않아도 됩니다. 앱은 Metro에 접속한 주소로 API 서버(포트 4000)에도 접속하므로, Wi-Fi든 USB 케이블이든 Metro에 연결되면 API에도 연결됩니다. 기기끼리 통신을 막는 Wi-Fi(학교·회사 등)에서는 USB 케이블로 연결합니다.
 
 개발 빌드의 지도 탭에 `서버 정상 · PostGIS 3.6.x`가 표시되면 앱과 서버가 연결된 것입니다.
 
@@ -92,17 +92,17 @@ pnpm dev:mobile --clear
 
 ## 문제 해결
 
-| 증상                                      | 해결                                                              |
-| ----------------------------------------- | ----------------------------------------------------------------- |
-| `Cannot connect to the Docker daemon`     | `colima start`                                                    |
-| `docker: unknown command: compose`        | 1단계의 `~/.docker/config.json` 설정 확인                         |
-| `/health`가 503 반환                      | `pnpm db:up && pnpm db:migrate`                                   |
-| 서버 시작 시 `JWT_SECRET` 오류            | 2단계의 `JWT_SECRET` 설정 확인                                    |
-| API 테스트가 `relation does not exist`    | `pnpm db:migrate`로 최신 마이그레이션 적용                        |
-| `서버의 개발용 로그인이 꺼져 있어요` 표시 | 루트 `.env`의 `DEV_LOGIN_ENABLED=true` 후 `pnpm dev:api` 재시작   |
-| 라우트 파일을 옮긴 뒤 빈 화면             | 개발 메뉴에서 Reload (Fast Refresh가 라우트 이동을 반영하지 못함) |
-| 앱에 `서버에 연결할 수 없음` 표시         | `pnpm dev:api` 실행 여부와 실기기의 `EXPO_PUBLIC_API_URL` 확인    |
-| `git`이 Xcode 라이선스 안내와 함께 실패   | `sudo xcodebuild -license`로 동의 (Xcode 설치 직후 필요)          |
-| 5432 포트 충돌                            | 로컬에서 실행 중인 다른 Postgres 종료                             |
-| `지도 키가 설정되지 않았습니다` 표시      | `apps/mobile/.env`의 키 확인 후 번들러 재시작                     |
-| `지도를 불러오지 못했습니다` 표시         | 5단계의 카카오맵 활성화, 도메인 등록, 네트워크 확인               |
+| 증상                                      | 해결                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Cannot connect to the Docker daemon`     | `colima start`                                                                      |
+| `docker: unknown command: compose`        | 1단계의 `~/.docker/config.json` 설정 확인                                           |
+| `/health`가 503 반환                      | `pnpm db:up && pnpm db:migrate`                                                     |
+| 서버 시작 시 `JWT_SECRET` 오류            | 2단계의 `JWT_SECRET` 설정 확인                                                      |
+| API 테스트가 `relation does not exist`    | `pnpm db:migrate`로 최신 마이그레이션 적용                                          |
+| `서버의 개발용 로그인이 꺼져 있어요` 표시 | 루트 `.env`의 `DEV_LOGIN_ENABLED=true` 후 `pnpm dev:api` 재시작                     |
+| 라우트 파일을 옮긴 뒤 빈 화면             | 개발 메뉴에서 Reload (Fast Refresh가 라우트 이동을 반영하지 못함)                   |
+| 앱에 `서버에 연결할 수 없음` 표시         | `pnpm dev:api` 실행 여부와 `.env`의 `EXPO_PUBLIC_API_URL`(개발 중에는 비워 둠) 확인 |
+| `git`이 Xcode 라이선스 안내와 함께 실패   | `sudo xcodebuild -license`로 동의 (Xcode 설치 직후 필요)                            |
+| 5432 포트 충돌                            | 로컬에서 실행 중인 다른 Postgres 종료                                               |
+| `지도 키가 설정되지 않았습니다` 표시      | `apps/mobile/.env`의 키 확인 후 번들러 재시작                                       |
+| `지도를 불러오지 못했습니다` 표시         | 5단계의 카카오맵 활성화, 도메인 등록, 네트워크 확인                                 |
