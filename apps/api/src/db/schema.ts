@@ -174,7 +174,7 @@ export const replies = pgTable(
   ],
 );
 
-/** 반응. 한 사람당 메모별 1개 (PK). 원본 메모가 만료되면 정리 작업이 삭제합니다. */
+/** 반응. 한 사람이 메모별로 종류마다 1개씩, 세 종류까지 남길 수 있습니다 (PK). 원본 메모가 만료되면 정리 작업이 삭제합니다. */
 export const reactions = pgTable(
   'reactions',
   {
@@ -187,7 +187,7 @@ export const reactions = pgTable(
     kind: reactionKind('kind').notNull(),
     createdAt: timestamptz('created_at').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.memoId, table.userId] })],
+  (table) => [primaryKey({ columns: [table.memoId, table.userId, table.kind] })],
 );
 
 // ---- 개인 보관함 ----

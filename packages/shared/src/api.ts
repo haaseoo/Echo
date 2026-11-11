@@ -165,10 +165,10 @@ export type MemoWriteResult = z.infer<typeof memoWriteResultSchema>;
 export const reactionKindSchema = z.enum(REACTION_KINDS);
 export type ReactionKind = z.infer<typeof reactionKindSchema>;
 
-/** 종류별 개수와 내 반응. 누가 눌렀는지는 공개하지 않습니다. */
+/** 종류별 개수와 내가 누른 반응 목록. 누가 눌렀는지는 공개하지 않습니다. */
 export const reactionSummarySchema = z.object({
   counts: z.object({ hug_heart: z.number().int(), paw: z.number().int(), rose: z.number().int() }),
-  mine: reactionKindSchema.nullable(),
+  mine: z.array(reactionKindSchema),
 });
 export type ReactionSummary = z.infer<typeof reactionSummarySchema>;
 
@@ -212,9 +212,10 @@ export const createReplyRequestSchema = threadRequestSchema.extend({
 });
 export type CreateReplyRequest = z.infer<typeof createReplyRequestSchema>;
 
-/** kind가 null이면 내 반응을 취소합니다. */
+/** 반응은 종류마다 따로 켜고 끕니다. active가 false면 그 종류의 내 반응을 취소합니다. */
 export const setReactionRequestSchema = threadRequestSchema.extend({
-  kind: reactionKindSchema.nullable(),
+  kind: reactionKindSchema,
+  active: z.boolean(),
 });
 
 /** 상세 화면: 메모, 반응, 답장 미리보기(앞에서부터 REPLY_PREVIEW_COUNT개)와 전체 답장 수 */

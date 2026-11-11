@@ -223,30 +223,35 @@ describe('상세와 답장 목록', () => {
 });
 
 describe('반응', () => {
-  it('한 사람당 1개, 다른 반응은 교체하고 null이면 취소한다', () =>
+  it('종류마다 따로 켜고 끄며, 한 사람이 세 종류를 모두 남길 수 있다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);
       const { author, memoId } = await seed(h);
       const reader = await h.login();
-      const react = (user: typeof reader, kind: string | null) =>
-        user.put(`/memos/${memoId}/reaction`, { location: HERE, kind });
+      const react = (user: typeof reader, kind: string, active: boolean) =>
+        user.put(`/memos/${memoId}/reaction`, { location: HERE, kind, active });
 
-      expect((await react(reader, 'hug_heart')).body.data).toEqual({
+      expect((await react(reader, 'hug_heart', true)).body.data).toEqual({
         counts: { hug_heart: 1, paw: 0, rose: 0 },
-        mine: 'hug_heart',
+        mine: ['hug_heart'],
       });
-      await react(reader, 'hug_heart');
-      expect((await react(author, 'hug_heart')).body.data.counts.hug_heart).toBe(2);
+      // 같은 요청을 다시 보내도 한 번만 셉니다.
+      await react(reader, 'hug_heart', true);
+      expect((await react(author, 'hug_heart', true)).body.data.counts.hug_heart).toBe(2);
 
-      expect((await react(reader, 'rose')).body.data).toEqual({
-        counts: { hug_heart: 1, paw: 0, rose: 1 },
-        mine: 'rose',
+      await react(reader, 'rose', true);
+      expect((await react(reader, 'paw', true)).body.data).toEqual({
+        counts: { hug_heart: 2, paw: 1, rose: 1 },
+        mine: ['hug_heart', 'paw', 'rose'],
       });
-      expect((await react(reader, null)).body.data).toEqual({
-        counts: { hug_heart: 1, paw: 0, rose: 0 },
-        mine: null,
+      expect((await react(reader, 'hug_heart', false)).body.data).toEqual({
+        counts: { hug_heart: 1, paw: 1, rose: 1 },
+        mine: ['paw', 'rose'],
       });
-      expect((await react(reader, 'cookie')).status).toBe(400);
+      expect((await react(reader, 'cookie', true)).status).toBe(400);
+      expect(
+        (await reader.put(`/memos/${memoId}/reaction`, { location: HERE, kind: null })).status,
+      ).toBe(400);
     }));
 
   it('격자 밖에서는 반응할 수 없다', () =>
@@ -257,6 +262,7 @@ describe('반응', () => {
       const res = await reader.put(`/memos/${memoId}/reaction`, {
         location: NEXT_CELL,
         kind: 'rose',
+        active: true,
       });
       expect(res.status).toBe(403);
     }));
@@ -270,7 +276,7 @@ describe('만료 정리', () => {
       const reader = await h.login();
       const parentId = (await reader.reply(memoId, '답장')).body.data.reply.id;
       await reader.reply(memoId, '대답', { location: HERE, parentReplyId: parentId });
-      await reader.put(`/memos/${memoId}/reaction`, { location: HERE, kind: 'paw' });
+      await reader.put(`/memos/${memoId}/reaction`, { location: HERE, kind: 'paw', active: true });
 
       await runCleanup(db, h.clock.now());
       expect(await db.select().from(replies)).toHaveLength(2);

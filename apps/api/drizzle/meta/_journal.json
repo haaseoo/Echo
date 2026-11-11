@@ -43,6 +43,13 @@
       "when": 1794107815882,
       "tag": "0005_archive_items",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794392801141,
+      "tag": "0006_reactions_per_kind",
+      "breakpoints": true
     }
   ]
 }

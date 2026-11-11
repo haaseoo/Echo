@@ -488,8 +488,8 @@ paths:
   /memos/{memoId}/reaction:
     put:
       tags: [threads]
-      summary: 반응 남기기·바꾸기·취소
-      description: 한 사람당 메모별 1개. kind가 null이면 취소합니다.
+      summary: 반응 켜기·끄기
+      description: 반응은 종류마다 따로 켜고 끄며, 한 사람이 세 종류를 모두 남길 수 있습니다. active가 false면 그 종류만 취소합니다.
       parameters:
         - $ref: '#/components/parameters/MemoId'
       requestBody:
@@ -500,12 +500,10 @@ paths:
               allOf:
                 - { $ref: '#/components/schemas/ThreadRequest' }
                 - type: object
-                  required: [kind]
+                  required: [kind, active]
                   properties:
-                    kind:
-                      oneOf:
-                        - { $ref: '#/components/schemas/ReactionKind' }
-                        - { type: 'null' }
+                    kind: { $ref: '#/components/schemas/ReactionKind' }
+                    active: { type: boolean }
       responses:
         '200':
           description: 반응 요약
@@ -714,9 +712,9 @@ components:
             paw: { type: integer }
             rose: { type: integer }
         mine:
-          oneOf:
-            - { $ref: '#/components/schemas/ReactionKind' }
-            - { type: 'null' }
+          type: array
+          description: 내가 누른 반응 종류
+          items: { $ref: '#/components/schemas/ReactionKind' }
 
     Reply:
       type: object

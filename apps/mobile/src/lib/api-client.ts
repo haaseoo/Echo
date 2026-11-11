@@ -217,7 +217,7 @@ export function createApiClient(options: {
     /** 반응 남기기·바꾸기. kind가 null이면 취소합니다. */
     async setReaction(
       memoId: string,
-      input: { kind: ReactionKind | null; location?: LocationInput },
+      input: { kind: ReactionKind; active: boolean; location?: LocationInput },
     ): Promise<ReactionSummary> {
       const { data } = await request(`/memos/${encodeURIComponent(memoId)}/reaction`, {
         method: 'PUT',

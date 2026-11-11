@@ -154,11 +154,12 @@ export default function MemoScreen() {
 
   const react = async (kind: ReactionKind) => {
     const previous = reactions;
-    const { next, optimistic } = toggleReaction(previous, kind);
+    const { active, optimistic } = toggleReaction(previous, kind);
     setState((s) => (s.phase === 'ready' ? { ...s, reactions: optimistic } : s));
     try {
       const summary = await api.setReaction(memo.id, {
-        kind: next,
+        kind,
+        active,
         location: await currentLocation(),
       });
       setState((s) => (s.phase === 'ready' ? { ...s, reactions: summary } : s));
@@ -293,23 +294,25 @@ export default function MemoScreen() {
         <Header onClose={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* 원본 메모는 카드로 묶어 아래 답장 목록과 구분합니다. */}
-          <View style={[styles.memoCard, { backgroundColor: theme.surface }]}>
-            <View style={styles.meta}>
-              <Text style={[styles.memoNickname, { color: theme.text }]}>{memo.nickname}</Text>
-              {memo.isMine && <Text style={styles.badge}>내 메모</Text>}
+          {/* 원본 메모는 배경 없이 위에 두고, 아래 굵은 구분 바로 답장 목록과 나눕니다. */}
+          <View style={styles.post}>
+            <View>
+              <View style={styles.meta}>
+                <Text style={[styles.memoNickname, { color: theme.text }]}>{memo.nickname}</Text>
+                {memo.isMine && <Text style={styles.badge}>내 메모</Text>}
+              </View>
+              <Text style={[styles.caption, secondary]}>
+                {[memo.createdDate.replaceAll('-', '.'), remainingLabel(memo.expiresAt, new Date())]
+                  .concat(memo.edited ? ['수정됨'] : [])
+                  .join(' · ')}
+              </Text>
             </View>
             <Text style={[styles.memoBody, { color: theme.text }]}>{memo.body}</Text>
-            <Text style={[styles.caption, secondary]}>
-              {[memo.createdDate.replaceAll('-', '.'), remainingLabel(memo.expiresAt, new Date())]
-                .concat(memo.edited ? ['수정됨'] : [])
-                .join(' · ')}
-            </Text>
 
             <View style={styles.reactions}>
               {REACTION_KINDS.map((kind) => {
                 const Icon = REACTION_ICONS[kind];
-                const selected = reactions.mine === kind;
+                const selected = reactions.mine.includes(kind);
                 const color = selected ? Colors.brand : theme.textSecondary;
                 return (
                   <Pressable
@@ -321,8 +324,8 @@ export default function MemoScreen() {
                     style={[
                       styles.reaction,
                       {
-                        backgroundColor: theme.background,
-                        borderColor: selected ? Colors.brand : theme.background,
+                        backgroundColor: theme.surface,
+                        borderColor: selected ? Colors.brand : theme.surface,
                       },
                     ]}
                   >
@@ -341,7 +344,7 @@ export default function MemoScreen() {
                   hitSlop={8}
                   style={[
                     styles.scrap,
-                    { backgroundColor: theme.background },
+                    { backgroundColor: theme.surface },
                     !memo.scrapAllowed && styles.disabled,
                   ]}
                 >
@@ -356,62 +359,66 @@ export default function MemoScreen() {
             </View>
           </View>
 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>답장 {replyCount}</Text>
-          {replyCount === 0 && (
-            <Text style={[styles.caption, secondary]}>첫 답장을 남겨 보세요.</Text>
-          )}
+          <View style={[styles.divider, { backgroundColor: theme.surface }]} />
 
-          {replies.items.map((reply, index) => (
-            <View
-              key={reply.id}
-              style={[
-                styles.reply,
-                index > 0 && { borderTopWidth: 1, borderTopColor: theme.surface },
-              ]}
-            >
-              <View style={styles.meta}>
-                <Text style={[styles.nickname, { color: theme.text }]}>{reply.nickname}</Text>
-                {reply.isAuthor && <Text style={styles.badge}>작성자</Text>}
-                {reply.isMine && !reply.isAuthor && <Text style={styles.badge}>나</Text>}
-              </View>
-              {reply.parent && (
-                <Text style={[styles.caption, secondary]} numberOfLines={1}>
-                  ↳ {reply.parent.nickname}: {reply.parent.excerpt}
-                </Text>
-              )}
-              <Text style={[styles.body, { color: theme.text }]}>{reply.body}</Text>
-              <View style={styles.meta}>
-                <Text style={[styles.caption, secondary]}>
-                  {reply.createdDate.replaceAll('-', '.')}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${reply.nickname}에게 답장`}
-                  onPress={() => startReply(reply)}
-                  hitSlop={8}
-                >
-                  <Text style={[styles.caption, secondary]}>답장</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))}
+          <View style={styles.replies}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>답장 {replyCount}</Text>
+            {replyCount === 0 && (
+              <Text style={[styles.caption, secondary, styles.empty]}>첫 답장을 남겨 보세요.</Text>
+            )}
 
-          {hiddenCount > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void loadAll()}
-              disabled={loadingMore}
-              style={[styles.more, { borderColor: theme.surface }]}
-            >
-              {loadingMore ? (
-                <ActivityIndicator color={Colors.brand} />
-              ) : (
-                <Text style={[styles.moreLabel, { color: theme.text }]}>
-                  답장 {hiddenCount}개 더 보기
-                </Text>
-              )}
-            </Pressable>
-          )}
+            {replies.items.map((reply, index) => (
+              <View
+                key={reply.id}
+                style={[
+                  styles.reply,
+                  index > 0 && { borderTopWidth: 1, borderTopColor: theme.surface },
+                ]}
+              >
+                <View style={styles.meta}>
+                  <Text style={[styles.nickname, { color: theme.text }]}>{reply.nickname}</Text>
+                  {reply.isAuthor && <Text style={styles.badge}>작성자</Text>}
+                  {reply.isMine && !reply.isAuthor && <Text style={styles.badge}>나</Text>}
+                </View>
+                {reply.parent && (
+                  <Text style={[styles.caption, secondary]} numberOfLines={1}>
+                    ↳ {reply.parent.nickname}: {reply.parent.excerpt}
+                  </Text>
+                )}
+                <Text style={[styles.body, { color: theme.text }]}>{reply.body}</Text>
+                <View style={styles.meta}>
+                  <Text style={[styles.caption, secondary]}>
+                    {reply.createdDate.replaceAll('-', '.')}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${reply.nickname}에게 답장`}
+                    onPress={() => startReply(reply)}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.caption, secondary]}>답장</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+
+            {hiddenCount > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadAll()}
+                disabled={loadingMore}
+                style={[styles.more, { borderColor: theme.surface }]}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator color={Colors.brand} />
+                ) : (
+                  <Text style={[styles.moreLabel, { color: theme.text }]}>
+                    답장 {hiddenCount}개 더 보기
+                  </Text>
+                )}
+              </Pressable>
+            )}
+          </View>
         </ScrollView>
 
         <View style={[styles.composer, { borderTopColor: theme.surface }]}>
@@ -431,19 +438,23 @@ export default function MemoScreen() {
             </View>
           )}
           <View style={styles.inputRow}>
-            <TextInput
-              ref={inputRef}
-              value={text}
-              onChangeText={(value) => {
-                setText(value);
-                setNotice(null);
-              }}
-              placeholder="답장을 남겨 주세요"
-              placeholderTextColor={theme.textSecondary}
-              multiline
-              editable={!sending}
-              style={[styles.input, { color: theme.text, backgroundColor: theme.surface }]}
-            />
+            {/* 입력창 높이를 감싸는 View가 정해 iOS·Android 모두 보내기 버튼과 높이가 맞습니다. */}
+            <View style={[styles.inputBox, { backgroundColor: theme.surface }]}>
+              <TextInput
+                ref={inputRef}
+                value={text}
+                onChangeText={(value) => {
+                  setText(value);
+                  setNotice(null);
+                }}
+                placeholder="답장을 남겨 주세요"
+                placeholderTextColor={theme.textSecondary}
+                multiline
+                editable={!sending}
+                textAlignVertical="center"
+                style={[styles.input, { color: theme.text }]}
+              />
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: !canSend }}
@@ -483,6 +494,10 @@ function Header({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 답장 입력창(한 줄)과 보내기 버튼의 공통 높이. */
+const COMPOSER_HEIGHT = 44;
+const INPUT_LINE_HEIGHT = 20;
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
@@ -509,11 +524,15 @@ const styles = StyleSheet.create({
   },
   centerText: { textAlign: 'center' },
   action: { color: Colors.brand, fontSize: 15, fontFamily: Fonts.semiBold },
-  content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, gap: Spacing.three },
+  content: { paddingBottom: Spacing.four },
+  post: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, gap: Spacing.three },
+  // 본문과 답장 목록을 나누는 화면 너비의 굵은 바
+  divider: { height: 4 },
+  replies: { paddingHorizontal: Spacing.three },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   // 닉네임은 바로 아래 본문과 같은 크기로 씁니다.
   memoNickname: { fontSize: 17, lineHeight: 26, fontFamily: Fonts.semiBold },
-  nickname: { fontSize: 15, lineHeight: 22, fontFamily: Fonts.semiBold },
+  nickname: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.semiBold },
   badge: { fontSize: 12, fontFamily: Fonts.semiBold, color: Colors.brand },
   reactions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   reaction: {
@@ -526,7 +545,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   reactionCount: { fontSize: 14, fontFamily: Fonts.regular },
-  memoCard: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   scrap: {
     width: 36,
     height: 36,
@@ -535,9 +553,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   disabled: { opacity: 0.4 },
-  sectionTitle: { fontSize: 15, fontFamily: Fonts.semiBold, marginTop: Spacing.two },
+  sectionTitle: { fontSize: 15, fontFamily: Fonts.semiBold, paddingTop: Spacing.three },
+  empty: { paddingVertical: Spacing.three },
   reply: { gap: Spacing.one, paddingVertical: Spacing.three },
   more: {
+    marginTop: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
     height: 44,
@@ -552,20 +572,26 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
-  input: {
+  inputBox: {
     flex: 1,
-    minHeight: 40,
+    minHeight: COMPOSER_HEIGHT,
     maxHeight: 120,
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingVertical: (COMPOSER_HEIGHT - INPUT_LINE_HEIGHT) / 2,
+    justifyContent: 'center',
+  },
+  // 플랫폼 기본 여백을 없애야 한 줄일 때 높이가 COMPOSER_HEIGHT로 고정됩니다.
+  input: {
+    padding: 0,
+    margin: 0,
     fontSize: 15,
-    lineHeight: 20,
+    lineHeight: INPUT_LINE_HEIGHT,
     fontFamily: Fonts.regular,
+    includeFontPadding: false,
   },
   send: {
-    height: 40,
+    height: COMPOSER_HEIGHT,
     paddingHorizontal: Spacing.three,
     borderRadius: 12,
     alignItems: 'center',

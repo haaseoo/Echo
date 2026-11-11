@@ -59,7 +59,7 @@ PostgreSQL 18 + PostGIS 3.6. 정의는 `apps/api/src/db/schema.ts`, 마이그레
 
 ### `reactions`
 
-PK `(memo_id, user_id)`로 한 사람당 반응 1개. `kind`는 `hug_heart`·`paw`·`rose`.
+PK `(memo_id, user_id, kind)`로 한 사람이 종류마다 1개씩, 세 종류까지 남길 수 있음. `kind`는 `hug_heart`·`paw`·`rose`.
 
 ### `memo_requests`
 

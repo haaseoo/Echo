@@ -2,29 +2,32 @@ import { describe, expect, it } from 'vitest';
 
 import { toggleReaction } from './reactions';
 
-const empty = { counts: { hug_heart: 0, paw: 0, rose: 0 }, mine: null };
+const empty = { counts: { hug_heart: 0, paw: 0, rose: 0 }, mine: [] };
 
 describe('toggleReaction', () => {
-  it('반응이 없으면 누른 반응을 남긴다', () => {
+  it('누르지 않은 반응을 누르면 남긴다', () => {
     expect(toggleReaction(empty, 'rose')).toEqual({
-      next: 'rose',
-      optimistic: { counts: { hug_heart: 0, paw: 0, rose: 1 }, mine: 'rose' },
+      active: true,
+      optimistic: { counts: { hug_heart: 0, paw: 0, rose: 1 }, mine: ['rose'] },
     });
   });
 
-  it('같은 반응을 다시 누르면 취소한다', () => {
-    const summary = { counts: { hug_heart: 2, paw: 0, rose: 0 }, mine: 'hug_heart' as const };
+  it('이미 누른 반응을 다시 누르면 그 반응만 취소한다', () => {
+    const summary = {
+      counts: { hug_heart: 2, paw: 1, rose: 0 },
+      mine: ['hug_heart' as const, 'paw' as const],
+    };
     expect(toggleReaction(summary, 'hug_heart')).toEqual({
-      next: null,
-      optimistic: { counts: { hug_heart: 1, paw: 0, rose: 0 }, mine: null },
+      active: false,
+      optimistic: { counts: { hug_heart: 1, paw: 1, rose: 0 }, mine: ['paw'] },
     });
   });
 
-  it('다른 반응을 누르면 교체한다', () => {
-    const summary = { counts: { hug_heart: 1, paw: 3, rose: 0 }, mine: 'hug_heart' as const };
+  it('다른 반응을 누르면 기존 반응을 유지한 채 더한다', () => {
+    const summary = { counts: { hug_heart: 1, paw: 3, rose: 0 }, mine: ['hug_heart' as const] };
     expect(toggleReaction(summary, 'paw')).toEqual({
-      next: 'paw',
-      optimistic: { counts: { hug_heart: 0, paw: 4, rose: 0 }, mine: 'paw' },
+      active: true,
+      optimistic: { counts: { hug_heart: 1, paw: 4, rose: 0 }, mine: ['hug_heart', 'paw'] },
     });
   });
 });

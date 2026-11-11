@@ -1,0 +1,2 @@
+ALTER TABLE "reactions" DROP CONSTRAINT "reactions_memo_id_user_id_pk";--> statement-breakpoint
+ALTER TABLE "reactions" ADD CONSTRAINT "reactions_memo_id_user_id_kind_pk" PRIMARY KEY("memo_id","user_id","kind");

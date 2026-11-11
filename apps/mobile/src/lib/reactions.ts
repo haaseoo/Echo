@@ -9,15 +9,17 @@ export const REACTION_LABELS: Record<ReactionKind, string> = {
 
 /**
  * 반응 버튼을 눌렀을 때 보낼 값과, 서버 응답 전 화면에 먼저 보여 줄 요약.
- * 같은 반응을 다시 누르면 취소, 다른 반응을 누르면 교체합니다 (한 사람당 1개).
+ * 반응은 종류마다 따로 켜고 끄며, 세 종류를 함께 남길 수 있습니다.
  */
 export function toggleReaction(
   summary: ReactionSummary,
   pressed: ReactionKind,
-): { next: ReactionKind | null; optimistic: ReactionSummary } {
-  const next = summary.mine === pressed ? null : pressed;
+): { active: boolean; optimistic: ReactionSummary } {
+  const active = !summary.mine.includes(pressed);
   const counts = { ...summary.counts };
-  if (summary.mine) counts[summary.mine] = Math.max(0, counts[summary.mine] - 1);
-  if (next) counts[next] += 1;
-  return { next, optimistic: { counts, mine: next } };
+  counts[pressed] = Math.max(0, counts[pressed] + (active ? 1 : -1));
+  const mine = active
+    ? [...summary.mine, pressed]
+    : summary.mine.filter((kind) => kind !== pressed);
+  return { active, optimistic: { counts, mine } };
 }

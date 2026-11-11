@@ -120,7 +120,7 @@ erDiagram
   reactions {
     uuid memo_id PK, FK
     uuid user_id PK, FK
-    enum kind "hug_heart | paw | rose"
+    enum kind PK "hug_heart | paw | rose"
   }
   reports {
     uuid id PK

@@ -14,7 +14,7 @@ import {
   type ReplyPage,
   type ScrapResult,
 } from '@echo/shared';
-import { and, asc, count, eq, gt, inArray, isNull, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import type { Database } from '../db';
@@ -185,7 +185,7 @@ export function createThreadService({ db, now, moderate }: Deps) {
       .from(reactions)
       .where(eq(reactions.memoId, memoId))
       .groupBy(reactions.kind);
-    const [mine] = await tx
+    const mine = await tx
       .select({ kind: reactions.kind })
       .from(reactions)
       .where(and(eq(reactions.memoId, memoId), eq(reactions.userId, userId)));
@@ -194,7 +194,8 @@ export function createThreadService({ db, now, moderate }: Deps) {
       number
     >;
     for (const row of rows) counts[row.kind] = row.count;
-    return { counts, mine: mine?.kind ?? null };
+    const minePressed = new Set(mine.map((row) => row.kind));
+    return { counts, mine: REACTION_KINDS.filter((kind) => minePressed.has(kind)) };
   }
 
   /** 시간순(오래된 답장부터) 페이지 */
@@ -345,26 +346,28 @@ export function createThreadService({ db, now, moderate }: Deps) {
       return { scrapped: false };
     },
 
-    /** 반응 남기기·바꾸기·취소. 한 사람당 메모별 1개입니다. */
+    /** 반응 켜기·끄기. 종류마다 따로 남기며 한 사람이 세 종류를 모두 남길 수 있습니다. */
     async setReaction(
       userId: string,
       memoId: string,
-      input: { location?: LocationInput; kind: ReactionKind | null },
+      input: { location?: LocationInput; kind: ReactionKind; active: boolean },
     ): Promise<ReactionSummary> {
       await openThread(db, userId, memoId, input.location);
-      if (input.kind === null) {
-        await db
-          .delete(reactions)
-          .where(and(eq(reactions.memoId, memoId), eq(reactions.userId, userId)));
-      } else {
+      if (input.active) {
         await db
           .insert(reactions)
           .values({ memoId, userId, kind: input.kind, createdAt: now() })
-          .onConflictDoUpdate({
-            target: [reactions.memoId, reactions.userId],
-            set: { kind: input.kind, createdAt: now() },
-            setWhere: ne(reactions.kind, input.kind),
-          });
+          .onConflictDoNothing();
+      } else {
+        await db
+          .delete(reactions)
+          .where(
+            and(
+              eq(reactions.memoId, memoId),
+              eq(reactions.userId, userId),
+              eq(reactions.kind, input.kind),
+            ),
+          );
       }
       return reactionSummary(db, memoId, userId);
     },
