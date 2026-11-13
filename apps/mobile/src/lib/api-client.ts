@@ -2,6 +2,7 @@ import {
   API_PREFIX,
   authTokensSchema,
   errorResponseSchema,
+  meSchema,
   memoPageSchema,
   memoThreadSchema,
   memoWriteResultSchema,
@@ -22,6 +23,7 @@ import {
   type ReactionSummary,
   type ReplyPage,
   type ReplyWriteResult,
+  type Me,
 } from '@echo/shared';
 
 import type { SessionStore } from './session';
@@ -146,6 +148,30 @@ export function createApiClient(options: {
       options.session.set({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
     },
 
+    /** 로그아웃. 서버의 세션을 폐기하고 기기의 세션을 지웁니다. 서버 요청이 실패해도 기기에서는 로그아웃합니다. */
+    async logout() {
+      const current = options.session.get();
+      options.session.set(null);
+      if (!current) return;
+      await request('/auth/logout', {
+        method: 'POST',
+        body: { refreshToken: current.refreshToken },
+        auth: false,
+      }).catch(() => undefined);
+    },
+
+    /** 내 계정 정보 (로그인 수단, 가입일, 답장 알림 설정) */
+    async me(): Promise<Me> {
+      const { data } = await request('/me');
+      return meSchema.parse(data);
+    },
+
+    /** 회원 탈퇴. 성공하면 기기의 세션도 지웁니다. */
+    async deleteAccount() {
+      await request('/me', { method: 'DELETE' });
+      options.session.set(null);
+    },
+
     /** 메모 작성. 같은 제출을 다시 보낼 때는 같은 requestKey를 씁니다. */
     async createMemo(input: CreateMemoRequest, requestKey: string): Promise<MemoWriteResult> {
       const { data } = await request('/memos', {
@@ -154,6 +180,20 @@ export function createApiClient(options: {
         headers: { 'idempotency-key': requestKey },
       });
       return memoWriteResultSchema.parse(data);
+    },
+
+    /** 내 메모 수정 (작성자만, 공개 후 10분 안). 본문이 바뀌면 다시 검토합니다. */
+    async updateMemo(memoId: string, body: string): Promise<MemoWriteResult> {
+      const { data } = await request(`/memos/${encodeURIComponent(memoId)}`, {
+        method: 'PATCH',
+        body: { body },
+      });
+      return memoWriteResultSchema.parse(data);
+    },
+
+    /** 내 메모 삭제 */
+    async deleteMemo(memoId: string) {
+      await request(`/memos/${encodeURIComponent(memoId)}`, { method: 'DELETE' });
     },
 
     /** 내가 있는 격자의 메모 목록. 격자 ID와 위치는 본문으로만 보냅니다. */

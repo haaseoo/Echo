@@ -65,6 +65,21 @@ export function writeErrorMessage(error: {
   }
 }
 
+/** 메모 수정 실패 안내 */
+export function editErrorMessage(error: { code: string; message: string }): string {
+  switch (error.code) {
+    case 'EDIT_WINDOW_CLOSED':
+      return '게시하고 10분이 지나 고칠 수 없어요.';
+    case 'MODERATION_BLOCKED':
+      return '게시할 수 없는 내용이 있어요. 다른 표현으로 고쳐 주세요.';
+    case 'MEMO_GONE':
+    case 'MEMO_NOT_FOUND':
+      return '이미 사라진 메모예요.';
+    default:
+      return writeErrorMessage(error);
+  }
+}
+
 /** 스크랩 실패 안내 */
 export function scrapErrorMessage(error: { code: string; message: string }): string {
   switch (error.code) {

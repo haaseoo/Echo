@@ -27,6 +27,11 @@ export default function RootLayout() {
         <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
         <Stack.Screen name="cell" options={{ presentation: 'modal' }} />
         <Stack.Screen name="memo" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="memo-edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="onboarding"
+          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+        />
       </Stack>
     </ThemeProvider>
   );

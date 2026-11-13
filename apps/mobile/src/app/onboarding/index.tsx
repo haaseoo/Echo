@@ -1,0 +1,133 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import logo from '@/assets/images/logo.png';
+import { Fonts, Palette } from '@/constants/theme';
+import { api, ApiRequestError } from '@/lib/api';
+
+const DEV_ACCOUNT_NAME = 'tester';
+
+/**
+ * 시작하기 - 로그인 (피그마 「로그인」).
+ * 카카오·네이버 앱 로그인은 아직 붙이지 않았습니다(다음 작업). 개발 빌드에서는 개발용 계정으로 들어갑니다.
+ */
+export default function LoginScreen() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  const afterLogin = async () => {
+    // 로그인 다음에는 위치 → 알림 안내 순서로 이어집니다.
+    router.replace('/onboarding/location');
+  };
+
+  const devLogin = async () => {
+    setBusy(true);
+    try {
+      await api.devLogin(DEV_ACCOUNT_NAME);
+      await afterLogin();
+    } catch (err) {
+      const notEnabled = err instanceof ApiRequestError && err.status === 404;
+      Alert.alert(
+        '로그인하지 못했어요',
+        notEnabled
+          ? '서버의 개발용 로그인이 꺼져 있어요. 루트 .env의 DEV_LOGIN_ENABLED를 확인하세요.'
+          : '서버에 연결할 수 없어요.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const social = () => Alert.alert('준비 중이에요', '카카오·네이버 로그인은 곧 열어 둘게요.');
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.hero}>
+        <Image source={logo} style={styles.logo} resizeMode="contain" accessibilityLabel="echo." />
+        <Text style={styles.title}>이 장소에 남겨진{'\n'}이야기를 만나요</Text>
+        <Text style={styles.description}>
+          같은 자리에 있는 사람만 볼 수 있고,{'\n'}24시간이 지나면 사라져요.
+        </Text>
+      </View>
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={social}
+          style={[styles.social, { backgroundColor: '#FEE500' }]}
+        >
+          <Text style={[styles.socialLabel, { color: '#191919' }]}>카카오로 계속하기</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={social}
+          style={[styles.social, { backgroundColor: '#03C75A' }]}
+        >
+          <Text style={[styles.socialLabel, { color: '#FFFFFF' }]}>네이버로 계속하기</Text>
+        </Pressable>
+        {__DEV__ && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void devLogin()}
+            style={[styles.social, { backgroundColor: Palette.primary }]}
+          >
+            <Text style={[styles.socialLabel, { color: '#FFFFFF' }]}>
+              {busy ? '들어가는 중…' : '개발용 계정으로 계속하기'}
+            </Text>
+          </Pressable>
+        )}
+        <Text style={styles.terms}>
+          계속하면 Echo의{' '}
+          <Text style={styles.link} onPress={() => router.push('/settings/policy?doc=terms')}>
+            이용약관
+          </Text>
+          과{'\n'}
+          <Text style={styles.link} onPress={() => router.push('/settings/policy?doc=privacy')}>
+            개인정보 처리방침
+          </Text>
+          에 동의하게 돼요.
+        </Text>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.close}>
+          <Text style={styles.closeLabel}>나중에 할게요</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Palette.background, paddingHorizontal: 24 },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  // assets/images/logo.png 비율(887×282)
+  logo: { width: 132, height: 42, marginBottom: 8 },
+  title: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 30,
+    lineHeight: 38,
+    color: Palette.text,
+    textAlign: 'center',
+  },
+  description: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    lineHeight: 23,
+    color: Palette.textSecondary,
+    textAlign: 'center',
+  },
+  actions: { gap: 10, paddingBottom: 8 },
+  social: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  socialLabel: { fontFamily: Fonts.semiBold, fontSize: 16 },
+  terms: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: Palette.textSecondary,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  link: { textDecorationLine: 'underline' },
+  close: { alignSelf: 'center', height: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  closeLabel: { fontFamily: Fonts.regular, fontSize: 13, color: Palette.textSecondary },
+});
