@@ -18,7 +18,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "question": "pnpm --filter @echo/api question"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

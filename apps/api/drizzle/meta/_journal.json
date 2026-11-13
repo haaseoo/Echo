@@ -50,6 +50,13 @@
       "when": 1794392801141,
       "tag": "0006_reactions_per_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794586229204,
+      "tag": "0007_place_questions",
+      "breakpoints": true
     }
   ]
 }

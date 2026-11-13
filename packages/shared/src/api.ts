@@ -33,6 +33,8 @@ export const errorCodeSchema = z.enum([
   'REPLY_NOT_FOUND',
   'DUPLICATE_REPORT',
   'SCRAP_NOT_ALLOWED',
+  /** 답하려는 물음표 핀 질문이 없음 (운영자가 지움) */
+  'QUESTION_NOT_FOUND',
   'INTERNAL',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -111,6 +113,8 @@ export const createMemoRequestSchema = z.object({
   body: z.string(),
   scrapAllowed: z.boolean().default(true),
   location: locationInputSchema,
+  /** 물음표 핀 질문에 답하는 메모면 질문 ID. 질문이 있는 격자 안에서만 답할 수 있습니다. */
+  questionId: z.uuid().optional(),
 });
 export type CreateMemoRequest = z.input<typeof createMemoRequestSchema>;
 
@@ -144,6 +148,8 @@ export const memoSchema = z.object({
   /** 공개 만료 시각 */
   expiresAt: z.iso.datetime(),
   gridId: z.string(),
+  /** 물음표 핀 질문에 답한 메모면 그 질문. 질문이 지워졌으면 null */
+  question: z.object({ id: z.string(), placeName: z.string(), body: z.string() }).nullable(),
 });
 export type Memo = z.infer<typeof memoSchema>;
 
@@ -247,8 +253,21 @@ export const nearbyCellSchema = z.object({
   accessible: z.boolean(),
 });
 
+/** 물음표 핀: 운영자가 장소마다 써 둔 질문. 사용자 메모와 구분해 표시합니다. */
+export const nearbyQuestionSchema = z.object({
+  id: z.string(),
+  gridId: z.string(),
+  center: latLngSchema,
+  placeName: z.string(),
+  body: z.string(),
+  /** 사용자가 이 격자 안에 있어 답할 수 있는지 */
+  accessible: z.boolean(),
+});
+export type NearbyQuestion = z.infer<typeof nearbyQuestionSchema>;
+
 export const nearbyResponseSchema = z.object({
   currentGridId: z.string(),
   cells: z.array(nearbyCellSchema),
+  questions: z.array(nearbyQuestionSchema),
 });
 export type NearbyResponse = z.infer<typeof nearbyResponseSchema>;

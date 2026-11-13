@@ -38,6 +38,7 @@ import {
   memos,
   moderationLogs,
   notifications,
+  placeQuestions,
   reviewQueue,
   threadParticipants,
   users,
@@ -86,6 +87,9 @@ const memoColumns = {
   hiddenAt: memos.hiddenAt,
   nickname: threadParticipants.nickname,
   authorWithdrawnAt: users.withdrawnAt,
+  questionId: placeQuestions.id,
+  questionPlace: placeQuestions.placeName,
+  questionBody: placeQuestions.body,
 };
 
 export type MemoRow = {
@@ -100,6 +104,9 @@ export type MemoRow = {
   hiddenAt: Date | null;
   nickname: string | null;
   authorWithdrawnAt: Date | null;
+  questionId: string | null;
+  questionPlace: string | null;
+  questionBody: string | null;
 };
 
 /** 공개 응답. 작성자 ID, 정확한 작성 시각, 정확한 만료 시각을 넣지 않습니다. */
@@ -114,6 +121,10 @@ export function toMemo(row: MemoRow, viewerId: string): Memo {
     createdDate: displayDate(row.publishedAt),
     expiresAt: row.expiresAt.toISOString(),
     gridId: row.gridId ?? '',
+    question:
+      row.questionId && row.questionPlace !== null && row.questionBody !== null
+        ? { id: row.questionId, placeName: row.questionPlace, body: row.questionBody }
+        : null,
   };
 }
 
@@ -190,6 +201,7 @@ export async function findMemoRow(tx: Database, memoId: string): Promise<MemoRow
       threadParticipants,
       and(eq(threadParticipants.memoId, memos.id), eq(threadParticipants.userId, memos.authorId)),
     )
+    .leftJoin(placeQuestions, eq(placeQuestions.id, memos.questionId))
     .where(eq(memos.id, memoId));
   return row;
 }
@@ -203,10 +215,24 @@ export function createMemoService({ db, now, moderate }: Deps) {
       .leftJoin(
         threadParticipants,
         and(eq(threadParticipants.memoId, memos.id), eq(threadParticipants.userId, memos.authorId)),
-      );
+      )
+      .leftJoin(placeQuestions, eq(placeQuestions.id, memos.questionId));
   }
 
   const findMemo = (memoId: string, tx: Database = db) => findMemoRow(tx, memoId);
+
+  /** 물음표 핀 질문에 답할 수 있는지 확인합니다. 질문이 있는 격자 안에서만 답할 수 있습니다. */
+  async function assertQuestionHere(questionId: string, gridId: string): Promise<string> {
+    const [question] = await db
+      .select({ id: placeQuestions.id, gridId: placeQuestions.gridId })
+      .from(placeQuestions)
+      .where(eq(placeQuestions.id, questionId));
+    if (!question) throw new ApiError(404, 'QUESTION_NOT_FOUND', '이 질문은 더 이상 없어요.');
+    if (question.gridId !== gridId) {
+      throw new ApiError(403, 'LOCATION_OUT_OF_RANGE', '질문이 있는 곳 가까이에서 답할 수 있어요.');
+    }
+    return question.id;
+  }
 
   return {
     /**
@@ -221,6 +247,9 @@ export function createMemoService({ db, now, moderate }: Deps) {
       const body = validateBody(input.body);
       const { gridId } = locateUser(input.location);
       const scrapAllowed = input.scrapAllowed ?? true;
+      const questionId = input.questionId
+        ? await assertQuestionHere(input.questionId, gridId)
+        : null;
       const submittedAt = now();
 
       const claim = await db.transaction(async (tx) => {
@@ -283,6 +312,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
                 gridId,
                 body,
                 scrapAllowed,
+                questionId,
                 publishedAt: decidedAt,
                 expiresAt: initialExpiry(decidedAt),
               })
@@ -307,6 +337,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
               gridId,
               body,
               scrapAllowed,
+              questionId,
               categories: outcome.categories,
               stage: outcome.stage,
               createdAt: decidedAt,
@@ -349,9 +380,29 @@ export function createMemoService({ db, now, moderate }: Deps) {
         .from(memos)
         .where(and(inArray(memos.gridId, ids), isVisible(now())))
         .groupBy(memos.gridId);
+      const questions = await db
+        .select({
+          id: placeQuestions.id,
+          gridId: placeQuestions.gridId,
+          placeName: placeQuestions.placeName,
+          body: placeQuestions.body,
+        })
+        .from(placeQuestions)
+        .where(inArray(placeQuestions.gridId, ids));
 
       return {
         currentGridId: current.gridId,
+        questions: questions.flatMap((question) => {
+          const cell = parseGridId(question.gridId);
+          if (!cell) return [];
+          return [
+            {
+              ...question,
+              center: cellCenter(cell),
+              accessible: cell.gridId === current.gridId,
+            },
+          ];
+        }),
         cells: rows.flatMap((row) => {
           const cell = row.gridId ? parseGridId(row.gridId) : null;
           if (!cell) return [];

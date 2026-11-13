@@ -174,6 +174,10 @@ paths:
                 body: { type: string, description: 앞뒤 공백 제거 후 1~100자 }
                 scrapAllowed: { type: boolean, default: true }
                 location: { $ref: '#/components/schemas/Location' }
+                questionId:
+                  type: string
+                  format: uuid
+                  description: 물음표 핀 질문에 답하는 메모. 질문이 있는 격자 안에서만 (밖이면 403 LOCATION_OUT_OF_RANGE, 없으면 404 QUESTION_NOT_FOUND)
       responses:
         '201':
           description: 공개됨
@@ -226,9 +230,23 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [currentGridId, cells]
+                    required: [currentGridId, cells, questions]
                     properties:
                       currentGridId: { type: string }
+                      questions:
+                        type: array
+                        description: 물음표 핀. 운영자가 장소(격자)마다 써 둔 질문
+                        items:
+                          type: object
+                          required: [id, gridId, center, placeName, body, accessible]
+                          properties:
+                            id: { type: string, format: uuid }
+                            gridId: { type: string }
+                            center: { $ref: '#/components/schemas/LatLng' }
+                            placeName: { type: string, example: 학생식당 }
+                            body: { type: string, example: 오늘의 추천 학식 메뉴는? }
+                            accessible:
+                              { type: boolean, description: 이 격자 안에 있어 답할 수 있는지 }
                       cells:
                         type: array
                         items:
@@ -615,6 +633,7 @@ components:
                 - REPLY_NOT_FOUND
                 - DUPLICATE_REPORT
                 - SCRAP_NOT_ALLOWED
+                - QUESTION_NOT_FOUND
                 - INTERNAL
             message: { type: string, description: 사용자에게 보여 줄 수 있는 문장 }
             retryAfterSeconds: { type: integer }
@@ -670,7 +689,8 @@ components:
 
     Memo:
       type: object
-      required: [id, body, nickname, isMine, scrapAllowed, edited, createdDate, expiresAt, gridId]
+      required:
+        [id, body, nickname, isMine, scrapAllowed, edited, createdDate, expiresAt, gridId, question]
       properties:
         id: { type: string, format: uuid }
         body: { type: string }
@@ -682,6 +702,15 @@ components:
         createdDate: { type: string, format: date, description: 한국 시간 기준 날짜만 }
         expiresAt: { type: string, format: date-time, description: 만료 시각 }
         gridId: { type: string }
+        question:
+          type: object
+          nullable: true
+          description: 물음표 핀 질문에 답한 메모면 그 질문. 질문이 지워졌으면 null
+          required: [id, placeName, body]
+          properties:
+            id: { type: string, format: uuid }
+            placeName: { type: string }
+            body: { type: string }
 
     ThreadRequest:
       type: object

@@ -59,11 +59,15 @@ describe('API 클라이언트', () => {
     const { client, session, calls } = setup([
       () => json(401, { error: { code: 'TOKEN_EXPIRED', message: '만료' } }),
       () => json(200, tokens('2')),
-      () => json(200, { data: { currentGridId: '1_1', cells: [] } }),
+      () => json(200, { data: { currentGridId: '1_1', cells: [], questions: [] } }),
     ]);
     session.set({ accessToken: 'a1', refreshToken: 'r1' });
 
-    await expect(client.nearby(location)).resolves.toEqual({ currentGridId: '1_1', cells: [] });
+    await expect(client.nearby(location)).resolves.toEqual({
+      currentGridId: '1_1',
+      cells: [],
+      questions: [],
+    });
     expect(calls.map((call) => call.url.replace('http://api.test/api/v1', ''))).toEqual([
       '/memos/nearby',
       '/auth/refresh',

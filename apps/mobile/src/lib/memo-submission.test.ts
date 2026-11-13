@@ -16,6 +16,7 @@ const memo = {
   createdDate: '2026-11-07',
   expiresAt: '2026-11-08T03:00:00.000Z',
   gridId: '9539_19520',
+  question: null,
 };
 
 /** 응답을 직접 풀어 줄 수 있는 가짜 API */

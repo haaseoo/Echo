@@ -93,6 +93,25 @@ export const authSessions = pgTable(
   ],
 );
 
+// ---- 물음표 핀 (운영 콘텐츠) ----
+
+/**
+ * 운영자가 장소(격자)마다 미리 써 둔 질문. 사용자는 질문에 메모로 답합니다.
+ * 운영자가 지울 때까지 남고, 한 격자에 하나만 둡니다. 좌표는 저장하지 않습니다.
+ */
+export const placeQuestions = pgTable(
+  'place_questions',
+  {
+    id: id(),
+    gridId: text('grid_id').notNull(),
+    /** 화면에 보이는 장소 이름 (예: 학생식당) */
+    placeName: text('place_name').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('place_questions_grid_idx').on(table.gridId)],
+);
+
 // ---- 공개 메모 ----
 
 /** 판정이 publish인 메모만 이 테이블에 들어갑니다. 보류 내용은 review_queue에만 있습니다. */
@@ -113,6 +132,8 @@ export const memos = pgTable(
     editedAt: timestamptz('edited_at'),
     /** 신고 누적 등으로 비공개된 시각 (2단계) */
     hiddenAt: timestamptz('hidden_at'),
+    /** 물음표 핀 질문에 답한 메모. 질문이 지워지면 연결만 끊깁니다. */
+    questionId: uuid('question_id').references(() => placeQuestions.id, { onDelete: 'set null' }),
   },
   (table) => [
     index('memos_grid_idx').on(table.gridId, table.expiresAt),
@@ -252,6 +273,8 @@ export const reviewQueue = pgTable(
     gridId: text('grid_id').notNull(),
     body: text('body').notNull(),
     scrapAllowed: boolean('scrap_allowed').notNull(),
+    /** 물음표 핀 질문에 답한 메모 */
+    questionId: uuid('question_id').references(() => placeQuestions.id, { onDelete: 'set null' }),
     categories: text('categories').array().notNull(),
     stage: moderationStage('stage').notNull(),
     createdAt: timestamptz('created_at').notNull(),

@@ -42,8 +42,20 @@ PostgreSQL 18 + PostGIS 3.6. 정의는 `apps/api/src/db/schema.ts`, 마이그레
 | `expires_at`    | timestamptz      | 공개 만료 시각. 모든 조회에서 직접 검사             |
 | `edited_at`     | timestamptz null | 마지막 수정 시각                                    |
 | `hidden_at`     | timestamptz null | 신고 누적 등으로 비공개된 시각 (2단계)              |
+| `question_id`   | uuid FK null     | 물음표 핀 질문에 답한 메모. 질문 삭제 시 null       |
 
 인덱스: `(grid_id, expires_at)`, `author_id`, `expires_at`
+
+### `place_questions`
+
+물음표 핀(운영자 질문). 격자당 하나(`grid_id` 유일), 운영자가 지울 때까지 유지합니다. 좌표는 저장하지 않습니다. `review_queue.question_id`도 같은 질문을 가리킵니다.
+
+| 컬럼         | 타입        | 설명                           |
+| ------------ | ----------- | ------------------------------ |
+| `grid_id`    | text        | 100m 격자 ID                   |
+| `place_name` | text        | 장소 이름 (예: 학생식당)       |
+| `body`       | text        | 질문 (예: 오늘의 추천 학식은?) |
+| `created_at` | timestamptz | 등록·수정 시각                 |
 
 ### `thread_participants`
 

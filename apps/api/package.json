@@ -9,7 +9,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "question": "tsx --env-file-if-exists=../../.env src/scripts/questions.ts"
   },
   "dependencies": {
     "@echo/shared": "workspace:*",
