@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { setLocationScript, setPinsScript } from './kakao-map-html';
+import { setLocationScript, setPinsScript } from './map-bridge';
 import { bodyStatus, CATEGORY_LABELS, isAccuracyEnough, writeErrorMessage } from './memo-messages';
 import { distanceMeters, shouldRefetchNearby } from './nearby';
 import { createRequestKey } from './request-key';

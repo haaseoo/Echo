@@ -5,44 +5,60 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 
 import { Colors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { GridOverlay } from '@/lib/grid-overlay';
+import type { GridOverlay, MapBounds } from '@/lib/grid-overlay';
 import {
-  buildKakaoMapHtml,
-  KAKAO_MAP_BASE_URL,
-  parseKakaoMapMessage,
+  MAP_BASE_URL,
+  parseMapMessage,
   RECENTER_SCRIPT,
   setLocationScript,
   setGridScript,
   setPinsScript,
+  setQuestionsScript,
   type Coordinates,
   type MemoPin,
-} from '@/lib/kakao-map-html';
+  type QuestionPin,
+} from '@/lib/map-bridge';
+import { buildMapLibreMapHtml } from '@/lib/maplibre-map-html';
 
-const appKey = process.env.EXPO_PUBLIC_KAKAO_MAP_JS_KEY;
-const source = appKey ? { html: buildKakaoMapHtml(appKey), baseUrl: KAKAO_MAP_BASE_URL } : null;
+const source = { html: buildMapLibreMapHtml(), baseUrl: MAP_BASE_URL };
 
-export type KakaoMapHandle = { recenter: () => void };
+export type EchoMapHandle = { recenter: () => void };
 
 type Props = {
   location: Coordinates | null;
   pins?: readonly MemoPin[];
-  /** 내 주변 100m 격자. 내가 있는 칸이 바뀔 때만 새 값을 넘깁니다. */
+  /** 물음표 핀 (운영자 질문) */
+  questions?: readonly QuestionPin[];
+  onQuestionPress?: (index: number) => void;
+  /** 화면에 보이는 범위의 100m 격자와 내가 있는 칸 */
   grid?: GridOverlay | null;
+  /** 지도를 움직이면 화면에 보이는 범위를 알려 줍니다. */
+  onViewportChange?: (bounds: MapBounds) => void;
   onPinPress?: (cell: { column: number; row: number }) => void;
-  ref?: Ref<KakaoMapHandle>;
+  ref?: Ref<EchoMapHandle>;
 };
 
-/** 지도 페이지 밖으로 이동하는 링크(카카오 로고 등)는 WebView가 아닌 외부 브라우저로 엽니다. */
+/** 지도 페이지 밖으로 이동하는 링크(지도 출처 표시 등)는 WebView가 아닌 외부 브라우저로 엽니다. */
 function handleNavigation({ url, isTopFrame }: ShouldStartLoadRequest) {
-  if (!isTopFrame || url === KAKAO_MAP_BASE_URL || url === `${KAKAO_MAP_BASE_URL}/`) return true;
+  if (!isTopFrame || url === MAP_BASE_URL || url === `${MAP_BASE_URL}/`) return true;
   if (url.startsWith('about:')) return true;
   if (url.startsWith('https://')) void Linking.openURL(url);
   return false;
 }
 
 const NO_PINS: readonly MemoPin[] = [];
+const NO_QUESTIONS: readonly QuestionPin[] = [];
 
-export function KakaoMap({ location, pins = NO_PINS, grid = null, onPinPress, ref }: Props) {
+export function EchoMap({
+  location,
+  pins = NO_PINS,
+  questions = NO_QUESTIONS,
+  onQuestionPress,
+  grid = null,
+  onPinPress,
+  onViewportChange,
+  ref,
+}: Props) {
   const theme = useTheme();
   const webView = useRef<WebView<object>>(null);
   const [isReady, setIsReady] = useState(false);
@@ -69,26 +85,24 @@ export function KakaoMap({ location, pins = NO_PINS, grid = null, onPinPress, re
   }, [isReady, pins]);
 
   useEffect(() => {
+    if (isReady) webView.current?.injectJavaScript(setQuestionsScript(questions));
+  }, [isReady, questions]);
+
+  useEffect(() => {
     if (isReady) webView.current?.injectJavaScript(setGridScript(grid));
   }, [isReady, grid]);
 
   const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
-    const message = parseKakaoMapMessage(nativeEvent.data);
+    const message = parseMapMessage(nativeEvent.data);
     if (message?.type === 'ready') setIsReady(true);
     if (message?.type === 'error') setHasError(true);
     if (message?.type === 'pin') onPinPress?.({ column: message.column, row: message.row });
+    if (message?.type === 'question') onQuestionPress?.(message.index);
+    if (message?.type === 'viewport') {
+      const { south, west, north, east } = message;
+      onViewportChange?.({ south, west, north, east });
+    }
   };
-
-  if (!source) {
-    return (
-      <View style={[styles.notice, { backgroundColor: theme.surface }]}>
-        <Text style={{ color: theme.text }}>지도 키가 설정되지 않았습니다.</Text>
-        <Text style={{ color: theme.textSecondary }}>
-          EXPO_PUBLIC_KAKAO_MAP_JS_KEY를 확인하세요.
-        </Text>
-      </View>
-    );
-  }
 
   if (hasError) {
     return (

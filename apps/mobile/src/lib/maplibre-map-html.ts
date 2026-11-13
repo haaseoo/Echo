@@ -1,0 +1,419 @@
+import { Colors, Palette } from '@/constants/theme';
+import { DISTRICT_LABELS } from '@/lib/korea-district-labels';
+
+/**
+ * 지도 탭의 동네 지도 페이지입니다. 디자인 규칙(회색 땅 + 흰 도로 + 연두 공원 + 옅은 칸 선)대로 그립니다.
+ * window.echoMap을 제공하며 앱은 map-bridge.ts의 스크립트(setPinsScript 등)로 조작합니다.
+ *
+ * - 지도 엔진: MapLibre GL JS (오픈소스, 바탕 지도 색을 직접 정할 수 있음)
+ * - 지도 데이터: OpenFreeMap (오픈스트리트맵 기반, 키 없음). 출시 전 자체 호스팅을 검토합니다.
+ * - 타일 요청에는 보고 있는 지도 범위만 담깁니다. 이 페이지는 Echo 서버로 요청하지 않습니다.
+ */
+export const MAPLIBRE_VERSION = '4.7.1';
+const TILES_URL = 'https://tiles.openfreemap.org/planet';
+const GLYPHS_URL = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+
+/** 디자인 규칙의 지도 색 (map/ground, map/park, bg/subtle) */
+export const MAP_COLORS = {
+  ground: '#EDEDEA',
+  park: '#DDEFE3',
+  water: '#F2F2F2',
+  road: '#FFFFFF',
+  label: '#9E9E9E',
+  poi: '#6B6B6B',
+} as const;
+
+/** 장소 이름은 중요도 순위(rank, 작을수록 중요)가 이 값 이하인 곳만 표시합니다. */
+const POI_MAX_RANK = 12;
+
+const DEFAULT_CENTER = { latitude: 37.5665, longitude: 126.978 };
+/** 100m 칸을 구분해 볼 수 있는 확대 수준입니다. */
+const DEFAULT_ZOOM = 16.5;
+/** 이보다 축소하면 100m 격자선이 촘촘해지므로 숨깁니다. */
+const GRID_MIN_ZOOM = 14.8;
+
+const roadWidth = (minor: number, major: number) => [
+  'interpolate',
+  ['exponential', 1.6],
+  ['zoom'],
+  12,
+  ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], major * 0.25, minor * 0.15],
+  18,
+  ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], major * 2.2, minor * 2.2],
+];
+
+const NAME = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
+
+/** 오픈스트리트맵 place 종류별 지명 라벨. 큰 지역일수록 진하고 크게 씁니다. */
+function placeLabel(
+  id: string,
+  classes: string[],
+  {
+    min,
+    max,
+    size,
+    bold = false,
+    filter,
+  }: { min: number; max?: number; size: number; bold?: boolean; filter?: unknown[] },
+) {
+  const byClass = ['in', ['get', 'class'], ['literal', classes]];
+  return {
+    id,
+    type: 'symbol',
+    source: 'openmaptiles',
+    'source-layer': 'place',
+    minzoom: min,
+    ...(max === undefined ? {} : { maxzoom: max }),
+    filter: filter ? ['all', byClass, filter] : byClass,
+    layout: {
+      'text-field': NAME,
+      'text-font': [bold ? 'Noto Sans Bold' : 'Noto Sans Regular'],
+      'text-size': size,
+      'text-max-width': 8,
+    },
+    paint: {
+      'text-color': bold ? MAP_COLORS.poi : MAP_COLORS.label,
+      'text-halo-color': MAP_COLORS.ground,
+      'text-halo-width': 1.5,
+    },
+  };
+}
+
+export function buildMapStyle() {
+  const name = NAME;
+  return {
+    version: 8,
+    glyphs: GLYPHS_URL,
+    sources: {
+      openmaptiles: { type: 'vector', url: TILES_URL },
+      districts: {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: DISTRICT_LABELS.map(([name, longitude, latitude]) => ({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'Point', coordinates: [longitude, latitude] },
+          })),
+        },
+      },
+    },
+    layers: [
+      { id: 'ground', type: 'background', paint: { 'background-color': MAP_COLORS.ground } },
+      {
+        id: 'park',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'park',
+        paint: { 'fill-color': MAP_COLORS.park },
+      },
+      {
+        id: 'green',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'landcover',
+        filter: ['in', ['get', 'class'], ['literal', ['grass', 'wood']]],
+        paint: { 'fill-color': MAP_COLORS.park },
+      },
+      {
+        id: 'water',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'water',
+        paint: { 'fill-color': MAP_COLORS.water },
+      },
+      {
+        id: 'road',
+        type: 'line',
+        source: 'openmaptiles',
+        'source-layer': 'transportation',
+        filter: [
+          'all',
+          ['!', ['in', ['get', 'class'], ['literal', ['rail', 'transit', 'ferry', 'path']]]],
+          ['!=', ['get', 'brunnel'], 'tunnel'],
+        ],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': MAP_COLORS.road, 'line-width': roadWidth(6, 10) },
+      },
+      {
+        // 길 이름: 길을 따라 작게 씁니다.
+        id: 'road-label',
+        type: 'symbol',
+        source: 'openmaptiles',
+        'source-layer': 'transportation_name',
+        minzoom: 15,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': name,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 11,
+        },
+        paint: {
+          'text-color': MAP_COLORS.label,
+          'text-halo-color': MAP_COLORS.road,
+          'text-halo-width': 1.5,
+        },
+      },
+      {
+        // 대표 건물·장소 이름: 중요도(rank)가 높은 곳만, 아이콘 없이 글자로만 씁니다.
+        id: 'poi-label',
+        type: 'symbol',
+        source: 'openmaptiles',
+        'source-layer': 'poi',
+        minzoom: 15,
+        // 버스 정류장은 이름이 많고 겹쳐서 뺍니다.
+        filter: ['all', ['<=', ['get', 'rank'], POI_MAX_RANK], ['!=', ['get', 'class'], 'bus']],
+        layout: {
+          'text-field': name,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 12,
+          'text-max-width': 8,
+        },
+        paint: {
+          'text-color': MAP_COLORS.poi,
+          'text-halo-color': MAP_COLORS.ground,
+          'text-halo-width': 1.5,
+        },
+      },
+      // 지명: 확대 수준에 따라 시·도 → 시·군 → 구 → 동 순서로 보여 줍니다.
+      // 축소해도 지금 어느 지역을 보고 있는지 알 수 있게 합니다.
+      // 시·도: 일본 현과 북한(state)은 빼고 한국 시·도만 씁니다.
+      placeLabel('province-label', ['province'], {
+        min: 5,
+        max: 9.5,
+        size: 15,
+        bold: true,
+        filter: ['!', ['in', '현', ['coalesce', ['get', 'name:ko'], '']]],
+      }),
+      // 시: 읍·면(town)은 너무 많아 넣지 않습니다.
+      placeLabel('city-label', ['city'], { min: 8, max: 13, size: 14, bold: true }),
+      // 구: 지도 타일에 없어 따로 둔 위치(korea-district-labels.ts)로 그립니다.
+      {
+        id: 'district-label',
+        type: 'symbol',
+        source: 'districts',
+        minzoom: 10.5,
+        maxzoom: 15,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 13,
+        },
+        paint: {
+          'text-color': MAP_COLORS.poi,
+          'text-halo-color': MAP_COLORS.ground,
+          'text-halo-width': 1.5,
+        },
+      },
+      placeLabel('suburb-label', ['suburb'], { min: 12, max: 16, size: 12 }),
+      placeLabel('neighbourhood-label', ['quarter', 'neighbourhood'], { min: 14, size: 12 }),
+    ],
+  };
+}
+
+/**
+ * MapLibre 지도 페이지를 만듭니다. 내 위치는 앱에서 주입하며 페이지에서 Echo 서버로 요청을 보내지 않습니다.
+ */
+export function buildMapLibreMapHtml(): string {
+  const base = `https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist`;
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<link rel="stylesheet" href="${base}/maplibre-gl.css" />
+<style>
+  html, body, #map { margin: 0; width: 100%; height: 100%; background: ${MAP_COLORS.ground}; }
+  .my-location {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: ${Colors.brand};
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  }
+  /* 메모 핀: 흰 알약 + 말풍선 아이콘 + 개수. 내가 열 수 있는 칸은 검정 알약 (디자인 규칙) */
+  .memo-pin {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 26px;
+    padding: 0 9px 0 7px;
+    border-radius: 13px;
+    background: #fff;
+    color: #111;
+    font: 600 13px/26px -apple-system, sans-serif;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  }
+  .memo-pin svg { width: 14px; height: 14px; }
+  .memo-pin.open { background: #111; color: #fff; }
+  /* 물음표 핀: 운영자 질문. 사용자 메모와 구분되게 코랄 원 + 물음표 */
+  .question-pin {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    border: 2px solid #fff;
+    border-radius: 15px;
+    background: ${Palette.coral};
+    color: #fff;
+    font: 700 16px/26px -apple-system, sans-serif;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+  .question-pin.far { opacity: 0.55; }
+  .memo-pin.pending { background: #fff; color: ${Colors.brand}; border: 1.5px dashed ${Colors.brand}; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  function post(type, extra) {
+    var message = { type: type };
+    if (extra) { for (var key in extra) message[key] = extra[key]; }
+    window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  }
+</script>
+<script src="${base}/maplibre-gl.js" onerror="post('error')"></script>
+<script>
+  (function () {
+    if (!window.maplibregl) return;
+
+    var map = new maplibregl.Map({
+      container: 'map',
+      style: ${JSON.stringify(buildMapStyle())},
+      center: [${DEFAULT_CENTER.longitude}, ${DEFAULT_CENTER.latitude}],
+      zoom: ${DEFAULT_ZOOM},
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      attributionControl: { compact: true },
+    });
+    map.touchZoomRotate.disableRotation();
+
+    var dot = document.createElement('div');
+    dot.className = 'my-location';
+    var marker = new maplibregl.Marker({ element: dot });
+    var current = null;
+    var pins = [];
+    var questionPins = [];
+    // 내 위치를 따라갑니다. 지도를 드래그하면 멈추고 recenter로 다시 시작합니다.
+    var following = true;
+    map.on('dragstart', function () { following = false; });
+
+    var EMPTY = { type: 'FeatureCollection', features: [] };
+    // lucide message-circle
+    var BUBBLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>';
+
+    map.on('load', function () {
+      map.addSource('grid-lines', { type: 'geojson', data: EMPTY });
+      map.addSource('grid-cell', { type: 'geojson', data: EMPTY });
+      map.addLayer({
+        id: 'grid-lines', type: 'line', source: 'grid-lines', minzoom: ${GRID_MIN_ZOOM},
+        paint: { 'line-color': '#000000', 'line-opacity': 0.12, 'line-width': 1 },
+      });
+      map.addLayer({
+        id: 'grid-cell-fill', type: 'fill', source: 'grid-cell', minzoom: ${GRID_MIN_ZOOM},
+        paint: { 'fill-color': '${Colors.brand}', 'fill-opacity': 0.1 },
+      });
+      map.addLayer({
+        id: 'grid-cell-line', type: 'line', source: 'grid-cell', minzoom: ${GRID_MIN_ZOOM},
+        paint: { 'line-color': '${Colors.brand}', 'line-opacity': 0.8, 'line-width': 2 },
+      });
+
+      window.echoMap = {
+        setLocation: function (latitude, longitude) {
+          var isFirst = current === null;
+          current = [longitude, latitude];
+          marker.setLngLat(current);
+          if (isFirst) {
+            marker.addTo(map);
+            map.jumpTo({ center: current });
+          } else if (following) {
+            map.easeTo({ center: current });
+          }
+        },
+        clearLocation: function () {
+          current = null;
+          following = true;
+          marker.remove();
+        },
+        recenter: function () {
+          following = true;
+          if (current) map.easeTo({ center: current });
+        },
+        // 같은 격자의 메모는 격자 중심점 한 곳에 개수로 표시합니다. 내가 있는 격자만 강조합니다.
+        setPins: function (items) {
+          pins.forEach(function (pin) { pin.remove(); });
+          pins = items.map(function (item) {
+            var content = document.createElement('div');
+            if (!item[4]) {
+              content.addEventListener('click', function () {
+                post('pin', { column: item[5], row: item[6] });
+              });
+            }
+            content.className = item[4] ? 'memo-pin pending' : item[3] ? 'memo-pin open' : 'memo-pin';
+            if (item[4]) {
+              content.textContent = '게시 중';
+            } else {
+              content.innerHTML = BUBBLE;
+              content.appendChild(document.createTextNode(String(item[2])));
+            }
+            return new maplibregl.Marker({ element: content }).setLngLat([item[1], item[0]]).addTo(map);
+          });
+        },
+        // 물음표 핀. 같은 칸의 메모 핀과 겹치지 않게 오른쪽 아래로 조금 비켜 놓습니다.
+        setQuestions: function (items) {
+          questionPins.forEach(function (pin) { pin.remove(); });
+          questionPins = items.map(function (item) {
+            var content = document.createElement('div');
+            content.className = item[2] ? 'question-pin' : 'question-pin far';
+            content.textContent = '?';
+            content.addEventListener('click', function () { post('question', { index: item[3] }); });
+            return new maplibregl.Marker({ element: content, offset: [18, 14] })
+              .setLngLat([item[1], item[0]])
+              .addTo(map);
+          });
+        },
+        setGrid: function (grid) {
+          var lines = EMPTY;
+          var cell = EMPTY;
+          if (grid) {
+            lines = {
+              type: 'FeatureCollection',
+              features: grid.lines.map(function (line) {
+                return {
+                  type: 'Feature', properties: {},
+                  geometry: { type: 'LineString', coordinates: [[line[1], line[0]], [line[3], line[2]]] },
+                };
+              }),
+            };
+            if (grid.cell.length === 4) {
+              var ring = grid.cell.map(function (corner) { return [corner[1], corner[0]]; });
+              ring.push(ring[0]);
+              cell = {
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }],
+              };
+            }
+          }
+          map.getSource('grid-lines').setData(lines);
+          map.getSource('grid-cell').setData(cell);
+        },
+      };
+      post('ready');
+      // 화면에 보이는 범위를 앱에 알려 그 범위만큼 격자를 받습니다.
+      function postViewport() {
+        var bounds = map.getBounds();
+        post('viewport', { south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast() });
+      }
+      map.on('moveend', postViewport);
+      postViewport();
+    });
+  })();
+</script>
+</body>
+</html>`;
+}

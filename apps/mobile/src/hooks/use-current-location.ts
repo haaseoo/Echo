@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
-import type { Coordinates } from '@/lib/kakao-map-html';
+import type { Coordinates } from '@/lib/map-bridge';
 
 /** 기기 위치와 수평 오차(미터). 오차를 알 수 없으면 null입니다. */
 export type DeviceLocation = Coordinates & { accuracy: number | null };

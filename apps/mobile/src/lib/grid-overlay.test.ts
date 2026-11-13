@@ -1,8 +1,8 @@
 import { cellOf, distanceToCellCenter, parseGridId } from '@echo/shared';
 import { describe, expect, it } from 'vitest';
 
-import { gridOverlay, remainingLabel } from './grid-overlay';
-import { parseKakaoMapMessage, setGridScript } from './kakao-map-html';
+import { cellRangeOf, gridLines, gridOverlay, remainingLabel } from './grid-overlay';
+import { parseMapMessage, setGridScript } from './map-bridge';
 
 const here = { latitude: 37.5665, longitude: 126.978 };
 
@@ -21,6 +21,21 @@ describe('지도 격자', () => {
   it('반경 r이면 가로·세로 각각 2r+2개의 선을 그린다', () => {
     expect(gridOverlay(here, 2).lines).toHaveLength(12);
     expect(gridOverlay(here, 10).lines).toHaveLength(44);
+  });
+
+  it('화면에 보이는 범위를 한 칸 여유 있게 덮고, 너무 넓으면 그리지 않는다', () => {
+    // 서울시청 주변 약 1km × 1km
+    const range = cellRangeOf({ south: 37.562, west: 126.9725, north: 37.571, east: 126.9835 });
+    expect(range).not.toBeNull();
+    const here = cellOf({ latitude: 37.5665, longitude: 126.978 });
+    expect(range!.c0).toBeLessThan(here.column);
+    expect(range!.c1).toBeGreaterThan(here.column);
+    const columns = range!.c1 - range!.c0 + 1;
+    const rows = range!.r1 - range!.r0 + 1;
+    expect(gridLines(range!)).toHaveLength(columns + rows);
+    // 약 20km 범위는 격자가 너무 촘촘해 그리지 않습니다.
+    expect(cellRangeOf({ south: 37.45, west: 126.85, north: 37.65, east: 127.1 })).toBeNull();
+    expect(cellRangeOf({ south: Number.NaN, west: 126.9, north: 37.6, east: 127 })).toBeNull();
   });
 
   it('격자 스크립트에는 숫자만 넣고, 형식이 맞지 않는 값은 뺀다', () => {
@@ -46,17 +61,29 @@ describe('지도 격자', () => {
 
 describe('지도 메시지', () => {
   it('핀 누름은 정수 열·행만 받는다', () => {
-    expect(parseKakaoMapMessage('{"type":"pin","column":9539,"row":19520}')).toEqual({
+    expect(parseMapMessage('{"type":"pin","column":9539,"row":19520}')).toEqual({
       type: 'pin',
       column: 9539,
       row: 19520,
     });
     expect(parseGridId('9539_19520')).not.toBeNull();
-    expect(parseKakaoMapMessage('{"type":"pin","column":"9539","row":1}')).toBeNull();
-    expect(parseKakaoMapMessage('{"type":"pin","column":1.5,"row":1}')).toBeNull();
-    expect(parseKakaoMapMessage('{"type":"pin"}')).toBeNull();
-    expect(parseKakaoMapMessage('{"type":"navigate","url":"https://x"}')).toBeNull();
-    expect(parseKakaoMapMessage('not json')).toBeNull();
+    expect(parseMapMessage('{"type":"pin","column":"9539","row":1}')).toBeNull();
+    expect(parseMapMessage('{"type":"pin","column":1.5,"row":1}')).toBeNull();
+    expect(parseMapMessage('{"type":"pin"}')).toBeNull();
+    expect(parseMapMessage('{"type":"navigate","url":"https://x"}')).toBeNull();
+    expect(parseMapMessage('not json')).toBeNull();
+  });
+
+  it('보이는 범위는 위경도 숫자 네 개만 받는다', () => {
+    expect(
+      parseMapMessage('{"type":"viewport","south":37.5,"west":126.9,"north":37.6,"east":127}'),
+    ).toEqual({ type: 'viewport', south: 37.5, west: 126.9, north: 37.6, east: 127 });
+    expect(
+      parseMapMessage('{"type":"viewport","south":"37.5","west":126.9,"north":37.6,"east":127}'),
+    ).toBeNull();
+    expect(
+      parseMapMessage('{"type":"viewport","south":137.5,"west":126.9,"north":37.6,"east":127}'),
+    ).toBeNull();
   });
 });
 
