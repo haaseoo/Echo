@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -14,16 +15,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { PrimaryButton } from '@/components/settings';
+import { Fonts, Palette } from '@/constants/theme';
 import { useCurrentLocation } from '@/hooks/use-current-location';
 import { useSession } from '@/hooks/use-session';
 import { useSubmission } from '@/hooks/use-submission';
-import { useTheme } from '@/hooks/use-theme';
-import { api, ApiRequestError, submissions } from '@/lib/api';
+import { submissions } from '@/lib/api';
 import { bodyStatus, isAccuracyEnough, writeErrorMessage } from '@/lib/memo-messages';
-
-/** 개발용 로그인에 쓰는 계정 이름. 서버의 DEV_LOGIN_ENABLED가 켜져 있어야 합니다. */
-const DEV_ACCOUNT_NAME = 'tester';
 
 /**
  * 메모 작성 (지도 위 버튼으로 여는 모달).
@@ -33,8 +31,9 @@ const DEV_ACCOUNT_NAME = 'tester';
  * 위치는 요청 본문으로만 보내고 화면에 좌표를 표시하지 않습니다. 사진 첨부는 S3 설정 후 추가합니다.
  */
 export default function ComposeScreen() {
-  const theme = useTheme();
   const router = useRouter();
+  // 물음표 핀 질문에 답할 때 (지도의 질문 카드 → 답하기)
+  const params = useLocalSearchParams<{ questionId?: string; place?: string; question?: string }>();
   const session = useSession();
   const submission = useSubmission();
   const { status: locationStatus, location } = useCurrentLocation();
@@ -43,9 +42,9 @@ export default function ComposeScreen() {
   const [initialDraft] = useState(() => submissions.draftToEdit());
   const [text, setText] = useState(initialDraft?.body ?? '');
   const [scrapAllowed, setScrapAllowed] = useState(initialDraft?.scrapAllowed ?? true);
+  const questionId = params.questionId ?? initialDraft?.questionId;
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loggingIn, setLoggingIn] = useState(false);
 
   const body = bodyStatus(text);
   const sending = submission?.status === 'sending';
@@ -56,25 +55,6 @@ export default function ComposeScreen() {
   const onChangeText = (value: string) => {
     setText(value);
     setError(null);
-  };
-
-  const devLogin = async () => {
-    setLoggingIn(true);
-    setError(null);
-    try {
-      await api.devLogin(DEV_ACCOUNT_NAME);
-    } catch (err) {
-      const notEnabled = err instanceof ApiRequestError && err.status === 404;
-      setError(
-        notEnabled
-          ? '서버의 개발용 로그인이 꺼져 있어요. 루트 .env의 DEV_LOGIN_ENABLED를 확인하세요.'
-          : writeErrorMessage(
-              err instanceof ApiRequestError ? err : { code: 'INTERNAL', message: '' },
-            ),
-      );
-    } finally {
-      setLoggingIn(false);
-    }
   };
 
   const submit = async () => {
@@ -91,7 +71,7 @@ export default function ComposeScreen() {
         return;
       }
       const started = submissions.submit(
-        { body: text, scrapAllowed },
+        { body: text, scrapAllowed, questionId },
         { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy! },
       );
       if (!started) {
@@ -106,96 +86,114 @@ export default function ComposeScreen() {
     }
   };
 
-  const textStyle = { color: theme.text, fontFamily: Fonts.regular };
-  const secondaryStyle = { color: theme.textSecondary, fontFamily: Fonts.regular };
-
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
-        style={styles.container}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-            <Text style={[styles.headerAction, secondaryStyle]}>취소</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="닫기"
+            onPress={() => router.back()}
+            style={styles.close}
+          >
+            <X size={22} color={Palette.text} strokeWidth={2} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>메모 남기기</Text>
-          <View style={styles.headerSpacer} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={[styles.place, { backgroundColor: theme.surface }]}>
-            <Text style={textStyle}>지금 있는 곳</Text>
-            <Text style={[styles.small, locationReady ? secondaryStyle : styles.warning]}>
-              {placeLabel(locationStatus, location?.accuracy ?? null)}
+          {questionId && params.question ? (
+            <>
+              <View style={styles.questionLabel}>
+                <View style={styles.questionMark}>
+                  <Text style={styles.questionMarkText}>?</Text>
+                </View>
+                <Text style={styles.questionLabelText}>
+                  {params.place ? `${params.place} · ` : ''}이 장소의 질문
+                </Text>
+              </View>
+              <Text style={styles.title} accessibilityRole="header">
+                {params.question}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.title} accessibilityRole="header">
+              이 장소에{'\n'}어떤 이야기를 남길까요?
+            </Text>
+          )}
+          <View style={styles.chip}>
+            <View style={[styles.dot, !locationReady && { backgroundColor: Palette.error }]} />
+            <Text style={styles.chipText}>
+              {locationReady && questionId
+                ? '답한 메모는 질문과 함께 이 근처에 보여요'
+                : placeLabel(locationStatus, location?.accuracy ?? null)}
             </Text>
           </View>
 
           {!session && (
-            <View style={[styles.notice, { backgroundColor: theme.surface }]}>
-              <Text style={textStyle}>메모를 남기려면 로그인이 필요해요.</Text>
-              {__DEV__ ? (
-                <PrimaryButton
-                  label={loggingIn ? '로그인 중' : '개발용 계정으로 로그인'}
-                  onPress={devLogin}
-                  disabled={loggingIn}
-                />
-              ) : (
-                <Text style={[styles.small, secondaryStyle]}>로그인 기능을 준비하고 있어요.</Text>
-              )}
+            <View style={styles.card}>
+              <Text style={styles.body}>메모를 남기려면 로그인이 필요해요.</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/onboarding')}
+                style={styles.smallButton}
+              >
+                <Text style={styles.smallButtonLabel}>로그인하기</Text>
+              </Pressable>
             </View>
           )}
 
-          <TextInput
-            value={text}
-            onChangeText={onChangeText}
-            placeholder="이 장소에 남기고 싶은 이야기를 적어 주세요"
-            placeholderTextColor={theme.textSecondary}
-            multiline
-            autoFocus
-            editable={!checking}
-            style={[styles.input, textStyle, { borderColor: theme.surface }]}
-          />
-          <Text
-            style={[styles.counter, body.tooLong ? styles.warning : secondaryStyle]}
-            accessibilityLabel={`현재 ${body.length}자, 최대 100자`}
-          >
-            {body.label}
-          </Text>
+          <View style={styles.card}>
+            <TextInput
+              value={text}
+              onChangeText={onChangeText}
+              placeholder="이 장소에 남기고 싶은 이야기를 적어 주세요"
+              placeholderTextColor={Palette.textSecondary}
+              multiline
+              autoFocus
+              editable={!checking}
+              style={styles.input}
+              accessibilityLabel="메모 내용"
+            />
+            <Text
+              style={[styles.counter, body.tooLong && styles.warning]}
+              accessibilityLabel={`현재 ${body.length}자, 최대 100자`}
+            >
+              {body.length} / 100
+            </Text>
+          </View>
 
-          <View style={styles.toggleRow}>
+          <View style={[styles.card, styles.toggleRow]}>
             <View style={styles.toggleText}>
-              <Text style={textStyle}>스크랩 허용</Text>
-              <Text style={[styles.small, secondaryStyle]}>
-                다른 사람이 이 메모를{'\n'}자신의 스크랩북에 보관할 수 있어요.
-              </Text>
+              <Text style={styles.toggleTitle}>스크랩 허용</Text>
+              <Text style={styles.small}>다른 사람이 자기 아카이브에 보관할 수 있어요</Text>
             </View>
             <Switch
               value={scrapAllowed}
               onValueChange={setScrapAllowed}
               disabled={checking}
-              trackColor={{ true: Colors.brand }}
+              trackColor={{ true: Palette.green }}
               accessibilityLabel="스크랩 허용"
             />
           </View>
 
           {error && <Text style={[styles.small, styles.warning]}>{error}</Text>}
           {sending && (
-            <Text style={[styles.small, secondaryStyle]}>
+            <Text style={styles.small}>
               이전 메모를 게시하고 있어요. 끝나면 새 메모를 남길 수 있어요.
             </Text>
           )}
-
-          <Text style={[styles.small, secondaryStyle]}>
-            게시하면 자동 검토를 거쳐 공개돼요.{'\n'}공개되면 24시간 동안 이 장소 근처에서 볼 수
-            있어요.
-          </Text>
         </ScrollView>
 
         <View style={styles.footer}>
+          <Text style={styles.footnote}>
+            자동 검토를 거쳐 공개되고,{'\n'}공개되면 24시간 동안 이 근처에서 볼 수 있어요.
+          </Text>
           <PrimaryButton
-            label={checking ? '위치 확인 중' : '게시하기'}
-            onPress={submit}
+            label={checking ? '위치 확인 중…' : '게시하기'}
+            onPress={() => void submit()}
             disabled={!canSubmit}
           />
         </View>
@@ -205,75 +203,86 @@ export default function ComposeScreen() {
 }
 
 function placeLabel(status: string, accuracy: number | null) {
-  if (status === 'denied') return '위치 권한이 필요해요. 설정에서 위치 접근을 허용해 주세요.';
+  if (status === 'denied') return '위치 권한이 필요해요. 설정에서 허용해 주세요.';
   if (status === 'unavailable') return '위치를 확인할 수 없어요. 위치 서비스를 확인해 주세요.';
   if (accuracy === null) return '위치를 확인하고 있어요.';
-  if (!isAccuracyEnough(accuracy)) {
-    return `위치가 정확하지 않아요 (오차 약 ${Math.round(accuracy)}m). 잠시 기다려 주세요.`;
-  }
-  return '지도에는 정확한 위치 대신 100m 범위의 중심에 표시돼요.';
-}
-
-function PrimaryButton({
-  label,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled) }}
-      onPress={onPress}
-      disabled={disabled}
-      style={[styles.button, disabled && styles.buttonDisabled]}
-    >
-      <Text style={styles.buttonLabel}>{label}</Text>
-    </Pressable>
-  );
+  if (!isAccuracyEnough(accuracy)) return '위치가 정확하지 않아요. 잠시 기다려 주세요.';
+  return '정확한 위치 대신 근처로 표시돼요';
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.two,
-  },
-  headerAction: { fontSize: 16 },
-  headerTitle: { fontSize: 17, fontFamily: Fonts.semiBold },
-  headerSpacer: { width: 32 },
-  content: { padding: Spacing.three, gap: Spacing.three },
-  place: { borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
-  notice: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
-  input: {
-    minHeight: 140,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: Spacing.three,
-    fontSize: 16,
-    lineHeight: 24,
-    textAlignVertical: 'top',
-  },
-  counter: { alignSelf: 'flex-end', fontSize: 13, marginTop: -Spacing.two },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  toggleText: { flex: 1, gap: Spacing.one },
-  small: { fontSize: 13, lineHeight: 19 },
-  warning: { color: Colors.accent, fontFamily: Fonts.regular },
-  footer: { padding: Spacing.three },
-  button: {
+  container: { flex: 1, backgroundColor: Palette.background },
+  flex: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingTop: 12 },
+  close: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: Colors.brand,
   },
-  buttonDisabled: { opacity: 0.4 },
-  buttonLabel: { color: '#FFFFFF', fontSize: 16, fontFamily: Fonts.semiBold },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 14 },
+  title: { fontFamily: Fonts.semiBold, fontSize: 26, lineHeight: 34, color: Palette.text },
+  questionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  questionMark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Palette.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  questionMarkText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textOnPrimary },
+  questionLabelText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.coralText },
+  chip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Palette.surface,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Palette.green },
+  chipText: { fontFamily: Fonts.regular, fontSize: 13, color: Palette.textSecondary },
+  card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 10 },
+  body: { fontFamily: Fonts.regular, fontSize: 15, color: Palette.text },
+  input: {
+    minHeight: 150,
+    fontFamily: Fonts.regular,
+    fontSize: 17,
+    lineHeight: 27,
+    color: Palette.text,
+    textAlignVertical: 'top',
+    padding: 0,
+  },
+  counter: {
+    alignSelf: 'flex-end',
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Palette.textSecondary,
+  },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  toggleText: { flex: 1, gap: 2 },
+  toggleTitle: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.text },
+  small: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: Palette.textSecondary },
+  warning: { color: Palette.error },
+  smallButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: Palette.primary,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  smallButtonLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
+  footer: { paddingHorizontal: 20, paddingBottom: 8, gap: 14 },
+  footnote: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: Palette.textSecondary,
+    textAlign: 'center',
+  },
 });

@@ -17,7 +17,8 @@ import { writeErrorMessage } from './memo-messages';
  * 지도는 진행 중인 내 메모를 "게시 중" 핀으로 보여 주고 결과를 안내합니다.
  * 다른 사람에게는 서버 검토를 통과해 공개된 뒤에만 보입니다 (사전 검토 원칙 유지).
  */
-export type Draft = { body: string; scrapAllowed: boolean };
+/** questionId: 물음표 핀 질문에 답하는 메모 */
+export type Draft = { body: string; scrapAllowed: boolean; questionId?: string };
 
 export type Submission =
   | { status: 'sending'; draft: Draft; center: LatLng }
@@ -28,7 +29,7 @@ export type Submission =
 
 type Deps = {
   createMemo: (
-    input: { body: string; scrapAllowed: boolean; location: LocationInput },
+    input: { body: string; scrapAllowed: boolean; questionId?: string; location: LocationInput },
     requestKey: string,
   ) => Promise<MemoWriteResult>;
   newRequestKey: () => string;

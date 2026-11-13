@@ -1,6 +1,7 @@
 import { cellOf, type LocationInput, type Memo } from '@echo/shared';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
+import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,8 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Fonts, Palette } from '@/constants/theme';
 import { api, ApiRequestError } from '@/lib/api';
 import { remainingLabel } from '@/lib/grid-overlay';
 import { isAccuracyEnough, readErrorMessage } from '@/lib/memo-messages';
@@ -35,7 +35,6 @@ type State =
  * 본문은 같은 칸 안에서만 열람할 수 있기 때문입니다. 위치와 격자 ID는 요청 본문으로만 보냅니다.
  */
 export default function CellScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -110,44 +109,45 @@ export default function CellScreen() {
     }
   };
 
-  const secondary = { color: theme.textSecondary };
   const now = new Date();
+  const count = state.phase === 'ready' && !state.nextCursor ? ` ${state.items.length}` : '';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: theme.text }]}>이 장소의 메모</Text>
-          <Text style={[styles.caption, secondary]}>
-            지금 있는 100m 칸 안의 메모만 볼 수 있어요.
-          </Text>
-        </View>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-          <Text style={[styles.close, secondary]}>닫기</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
+          onPress={() => router.back()}
+          style={styles.close}
+        >
+          <X size={22} color={Palette.text} strokeWidth={2} />
         </Pressable>
+        <Text style={styles.title} accessibilityRole="header">
+          여기 남겨진 메모{count}
+        </Text>
+        <Text style={styles.caption}>가까이 있을 때만 볼 수 있어요</Text>
       </View>
 
       {state.phase === 'loading' && (
         <View style={styles.center}>
-          <ActivityIndicator color={Colors.brand} />
-          <Text style={[styles.caption, secondary]}>위치를 확인하고 있어요.</Text>
+          <ActivityIndicator color={Palette.green} />
+          <Text style={styles.caption}>위치를 확인하고 있어요.</Text>
         </View>
       )}
 
       {state.phase === 'error' && (
         <View style={styles.center}>
-          <Text style={[styles.body, styles.centerText, { color: theme.text }]}>
-            {state.message}
-          </Text>
+          <Text style={[styles.body, styles.centerText]}>{state.message}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               setState({ phase: 'loading' });
               void load();
             }}
-            hitSlop={8}
+            style={styles.retry}
           >
-            <Text style={styles.action}>다시 시도</Text>
+            <Text style={styles.retryLabel}>다시 시도</Text>
           </Pressable>
         </View>
       )}
@@ -158,36 +158,40 @@ export default function CellScreen() {
           keyExtractor={(memo) => memo.id}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Colors.brand} />
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Palette.green} />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
-          ItemSeparatorComponent={() => (
-            <View style={[styles.separator, { backgroundColor: theme.surface }]} />
-          )}
           ListEmptyComponent={
-            <Text style={[styles.caption, styles.centerText, secondary]}>
-              이 장소에 남아 있는 메모가 없어요.
-            </Text>
+            <Text style={[styles.caption, styles.centerText]}>여기 남아 있는 메모가 없어요.</Text>
           }
-          ListFooterComponent={loadingMore ? <ActivityIndicator color={Colors.brand} /> : undefined}
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={Palette.green} /> : undefined
+          }
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
               accessibilityHint="메모 상세를 열어요"
               onPress={() => router.push({ pathname: '/memo', params: { id: item.id } })}
-              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             >
-              <Text style={[styles.body, { color: theme.text }]}>{item.body}</Text>
+              {item.question && (
+                <Text style={styles.questionLine} numberOfLines={1}>
+                  ? {item.question.body}
+                </Text>
+              )}
+              <Text style={styles.body}>{item.body}</Text>
               <View style={styles.meta}>
-                <Text style={[styles.nickname, { color: theme.text }]}>{item.nickname}</Text>
-                {item.isMine && <Text style={styles.mine}>내 메모</Text>}
+                <Text style={styles.caption} numberOfLines={1}>
+                  {[item.nickname, shortDate(item.createdDate)]
+                    .concat(item.isMine ? ['내 메모'] : [])
+                    .concat(item.edited ? ['수정됨'] : [])
+                    .join(' · ')}
+                </Text>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{remainingLabel(item.expiresAt, now)}</Text>
+                </View>
               </View>
-              <Text style={[styles.caption, secondary]}>
-                {[item.createdDate.replaceAll('-', '.'), remainingLabel(item.expiresAt, now)]
-                  .concat(item.edited ? ['수정됨'] : [])
-                  .join(' · ')}
-              </Text>
             </Pressable>
           )}
         />
@@ -196,36 +200,51 @@ export default function CellScreen() {
   );
 }
 
+/** '2026-11-13' → '11월 13일' */
+function shortDate(date: string) {
+  const [, month, day] = date.split('-').map(Number);
+  return `${month}월 ${day}일`;
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.three,
-  },
-  headerText: { flex: 1, gap: Spacing.one },
-  title: { fontSize: 20, fontFamily: Fonts.semiBold },
-  close: { fontSize: 16, fontFamily: Fonts.regular },
-  caption: { fontSize: 13, lineHeight: 19, fontFamily: Fonts.regular },
-  body: { fontSize: 16, lineHeight: 24, fontFamily: Fonts.regular },
-  center: {
-    flex: 1,
+  container: { flex: 1, backgroundColor: Palette.background },
+  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 6 },
+  close: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
+    marginBottom: 14,
   },
+  title: { fontFamily: Fonts.semiBold, fontSize: 26, lineHeight: 34, color: Palette.text },
+  caption: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: Palette.textSecondary,
+  },
+  body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 27, color: Palette.text },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   centerText: { textAlign: 'center' },
-  action: { color: Colors.brand, fontSize: 15, fontFamily: Fonts.semiBold },
-  list: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four },
-  item: { paddingVertical: Spacing.three, gap: Spacing.two },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  // 닉네임은 본문과 같은 크기로 씁니다.
-  nickname: { fontSize: 16, lineHeight: 24, fontFamily: Fonts.semiBold },
-  mine: { fontSize: 12, fontFamily: Fonts.semiBold, color: Colors.brand },
+  retry: {
+    backgroundColor: Palette.primary,
+    borderRadius: 999,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  retryLabel: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.textOnPrimary },
+  list: { paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
+  card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 12 },
+  questionLine: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.coralText },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  badge: {
+    backgroundColor: Palette.brandSoft,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  badgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
   pressed: { opacity: 0.6 },
-  separator: { height: 1 },
 });
