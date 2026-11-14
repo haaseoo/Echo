@@ -67,7 +67,7 @@ PostgreSQL 18 + PostGIS 3.6. 정의는 `apps/api/src/db/schema.ts`, 마이그레
 
 ### `archive_items`
 
-개인 보관함. 공개 메모의 복사본(본문, 격자, 공개 날짜)을 저장하고 `source_memo_id`는 원본 삭제 시 null. `(owner_id, source_memo_id)` 유일. 지금은 `kind = scrap`만 저장하며 `own`(내 메모 자동 보관)과 사진은 이후 추가. 탈퇴 시 즉시 삭제.
+개인 보관함. 공개 메모의 복사본(본문, 격자, 공개 날짜)을 저장하고 `source_memo_id`는 원본 삭제 시 null. `(owner_id, kind, source_memo_id)` 유일이라 같은 메모가 `own`과 `scrap`에 함께 있을 수 있음. `own`은 내 메모가 공개될 때 자동 저장(수정이 공개되면 본문도 갱신), `scrap`은 사용자가 직접 보관(내 메모 포함). 스크랩 카드에 쓰는 `author_nickname`(원본 작성자 스레드 닉네임, 내 메모면 null), `mine`, 질문에 답한 메모의 `place_name`을 함께 저장. 사진은 이후 추가. 탈퇴 시 즉시 삭제.
 
 ### `reactions`
 
@@ -79,7 +79,7 @@ PK `(memo_id, user_id, kind)`로 한 사람이 종류마다 1개씩, 세 종류�
 
 ### `review_queue`
 
-보류된 메모와 수정본의 비공개 검토함. 일반 사용자 API로 조회하지 않습니다. 운영자 처리 결과는 `resolved_at`, `resolution`에 기록합니다(운영 도구는 2단계).
+보류된 메모와 수정본의 비공개 검토함. 일반 사용자 API로 조회하지 않고, 예외로 작성자 본인의 아카이브 목록에만 검토 중인 새 메모(`kind = memo`)의 본문을 보여 줍니다(검토 사유는 주지 않음). 수정본(`memo_edit`)은 본문을 주지 않고, 그 메모의 마지막 공개 수정 이후에 쌓인 미처리 수정본이 있으면 원래 메모 항목에 `editInReview`만 표시합니다. 운영자 처리 결과는 `resolved_at`, `resolution`에 기록합니다(운영 도구는 2단계).
 
 ### `moderation_logs`
 

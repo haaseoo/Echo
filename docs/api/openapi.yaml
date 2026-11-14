@@ -150,6 +150,37 @@ paths:
         '204': { description: 탈퇴 완료 }
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/archive:
+    get:
+      tags: [archive]
+      summary: 내 보관함(아카이브) 목록
+      description: |
+        본인 데이터만 최신 보관순으로 돌려줍니다. 쿼리스트링에는 종류·커서·개수만 받고 위치 정보는 받지 않습니다.
+        own은 공개된 내 메모(자동 보관)이고, 첫 페이지 맨 위에 검토 중인 새 메모를 함께 줍니다(검토 사유는 주지 않음).
+        수정본이 검토 중이면 새 항목을 만들지 않고 원래 메모 항목에 editInReview를 표시합니다.
+        scrap은 직접 보관한 메모입니다(내 메모 포함). 장소는 질문의 장소 이름이나 격자가 속한 시·군·구 이름(임시)입니다.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [own, scrap] } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - {
+            name: limit,
+            in: query,
+            required: false,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ArchivePage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
   /memos:
     post:
       tags: [memos]
@@ -457,8 +488,8 @@ paths:
   /memos/{memoId}/scrap:
     put:
       tags: [threads]
-      summary: 스크랩 (내 스크랩북에 보관)
-      description: 다른 사람의 스크랩 허용 메모만. 복사본으로 보관해 공개가 끝나도 남습니다. 개수는 공개하지 않습니다.
+      summary: 스크랩 (내 보관함에 보관)
+      description: 내 메모, 또는 작성자가 스크랩을 허용한 다른 사람의 메모. 복사본으로 보관해 공개가 끝나도 남습니다. 개수는 공개하지 않습니다.
       parameters:
         - $ref: '#/components/parameters/MemoId'
       requestBody:
@@ -477,7 +508,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/ScrapResult' }
         '403':
-          description: SCRAP_NOT_ALLOWED, FORBIDDEN(내 메모), LOCATION_OUT_OF_RANGE
+          description: SCRAP_NOT_ALLOWED, LOCATION_OUT_OF_RANGE
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -782,6 +813,75 @@ components:
       required: [scrapped]
       properties:
         scrapped: { type: boolean }
+
+    ArchiveItem:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          memoId,
+          body,
+          placeName,
+          region,
+          date,
+          status,
+          expiresAt,
+          replyCount,
+          reactionCount,
+          authorNickname,
+          mine,
+          editInReview,
+        ]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [own, scrap] }
+        memoId: { type: [string, 'null'], description: 원본이 아직 공개 중이면 그 ID }
+        body: { type: string }
+        placeName:
+          { type: [string, 'null'], description: 질문의 장소 이름 또는 시·군·구 이름(임시) }
+        region:
+          type: [string, 'null']
+          enum:
+            [
+              seoul,
+              busan,
+              daegu,
+              incheon,
+              gwangju,
+              daejeon,
+              ulsan,
+              sejong,
+              gyeonggi,
+              gangwon,
+              chungbuk,
+              chungnam,
+              jeonbuk,
+              jeonnam,
+              gyeongbuk,
+              gyeongnam,
+              jeju,
+              null,
+            ]
+        date:
+          { type: string, format: date, description: 공개 날짜(한국 시간). 검토 중이면 작성 날짜 }
+        status: { type: string, enum: [review, live, ended] }
+        expiresAt: { type: [string, 'null'], format: date-time, description: 공개 중일 때만 }
+        replyCount: { type: [integer, 'null'], description: 공개 중인 내 메모만 }
+        reactionCount: { type: [integer, 'null'], description: 공개 중인 내 메모만 }
+        authorNickname:
+          { type: [string, 'null'], description: 스크랩한 다른 사람 메모의 스레드 닉네임 }
+        mine: { type: boolean }
+        editInReview:
+          type: boolean
+          description: 공개 중인 내 메모의 수정본이 검토 중인지(작성자 본인에게만). body는 공개 중인 원래 내용이며 수정본 본문과 검토 사유는 주지 않음
+
+    ArchivePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ArchiveItem' } }
+        nextCursor: { type: [string, 'null'] }
 
     MemoPublishedResponse:
       type: object

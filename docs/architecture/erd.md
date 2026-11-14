@@ -167,6 +167,9 @@ erDiagram
     text body "복사본"
     uuid image_asset_id FK
     text grid_id "대략적 위치"
+    text author_nickname "스크랩 원본 작성자"
+    boolean mine
+    text place_name "질문 장소 이름"
     date memo_date "날짜만"
     timestamptz archived_at
   }
