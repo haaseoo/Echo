@@ -56,10 +56,10 @@ export function MemoMenu({
             >
               <item.icon
                 size={22}
-                color={item.destructive ? Palette.error : Palette.text}
+                color={item.destructive ? Palette.danger : Palette.text}
                 strokeWidth={2}
               />
-              <Text style={[styles.label, item.destructive && { color: Palette.error }]}>
+              <Text style={[styles.label, item.destructive && { color: Palette.danger }]}>
                 {item.label}
               </Text>
               {index < items.length - 1 && <View style={styles.divider} />}

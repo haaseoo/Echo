@@ -14,7 +14,7 @@ import { Alert } from 'react-native';
 
 import { Card, Row, SectionLabel, SettingsScreen, TextButton } from '@/components/settings';
 import { useLocationPermission } from '@/hooks/use-location-permission';
-import { PROVIDER_LABELS, useMe } from '@/hooks/use-me';
+import { PROVIDER_LOGIN_LABELS, useMe } from '@/hooks/use-me';
 import { api } from '@/lib/api';
 
 const notReady = () => Alert.alert('준비 중이에요', '곧 열어 둘게요.');
@@ -38,7 +38,7 @@ export default function MyPageScreen() {
         {loggedIn ? (
           <Row
             icon={UserRound}
-            title={provider ? `${PROVIDER_LABELS[provider]}로 로그인함` : '불러오는 중'}
+            title={provider ? PROVIDER_LOGIN_LABELS[provider] : '불러오는 중'}
             value="계정 정보"
             onPress={() => router.push('/settings/account')}
           />
@@ -87,7 +87,11 @@ export default function MyPageScreen() {
           <Card>
             <Row icon={LogOut} title="로그아웃" arrow={false} onPress={logout} />
           </Card>
-          <TextButton label="회원 탈퇴" onPress={() => router.push('/settings/withdraw')} />
+          <TextButton
+            label="회원 탈퇴"
+            onPress={() => router.push('/settings/withdraw')}
+            destructive
+          />
         </>
       )}
     </SettingsScreen>

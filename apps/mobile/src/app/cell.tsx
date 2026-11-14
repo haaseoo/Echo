@@ -175,12 +175,7 @@ export default function CellScreen() {
               onPress={() => router.push({ pathname: '/memo', params: { id: item.id } })}
               style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             >
-              {item.question && (
-                <Text style={styles.questionLine} numberOfLines={1}>
-                  ? {item.question.body}
-                </Text>
-              )}
-              <Text style={styles.body}>{item.body}</Text>
+              {/* 피그마 「이 칸의 메모 (시트)」: 닉네임·날짜·남은 시간을 위에. 답장·반응 수는 보여 주지 않음 */}
               <View style={styles.meta}>
                 <Text style={styles.caption} numberOfLines={1}>
                   {[item.nickname, shortDate(item.createdDate)]
@@ -192,6 +187,12 @@ export default function CellScreen() {
                   <Text style={styles.badgeText}>{remainingLabel(item.expiresAt, now)}</Text>
                 </View>
               </View>
+              {item.question && (
+                <Text style={styles.questionLine} numberOfLines={1}>
+                  ? {item.question.body}
+                </Text>
+              )}
+              <Text style={styles.body}>{item.body}</Text>
             </Pressable>
           )}
         />

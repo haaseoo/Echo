@@ -21,7 +21,7 @@ export function SettingsScreen({
   const router = useRouter();
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, !back && styles.largeHeader]}>
         {back && (
           <Pressable
             accessibilityRole="button"
@@ -80,7 +80,7 @@ export function Row({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {Icon && <Icon size={22} color={Palette.text} strokeWidth={2} />}
-      <Text style={[styles.rowTitle, destructive && { color: Palette.error }]}>{title}</Text>
+      <Text style={[styles.rowTitle, destructive && { color: Palette.danger }]}>{title}</Text>
       {value !== undefined && <Text style={styles.rowValue}>{value}</Text>}
       {arrow && <ChevronRight size={18} color={Palette.textSecondary} strokeWidth={2} />}
       {divider && <View style={[styles.divider, { left: Icon ? 56 : 20 }]} />}
@@ -133,10 +133,13 @@ export function PrimaryButton({
   label,
   onPress,
   disabled,
+  destructive,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** 탈퇴처럼 되돌리기 어려운 동작은 빨간 버튼 */
+  destructive?: boolean;
 }) {
   return (
     <Pressable
@@ -146,6 +149,7 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.primary,
+        destructive && styles.danger,
         disabled && styles.primaryDisabled,
         pressed && styles.pressed,
       ]}
@@ -155,11 +159,21 @@ export function PrimaryButton({
   );
 }
 
-/** 보조 버튼: 회색 글자 */
-export function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+/** 보조 버튼: 회색 글자. 탈퇴처럼 되돌리기 어려운 동작은 빨간 글자 */
+export function TextButton({
+  label,
+  onPress,
+  destructive,
+}: {
+  label: string;
+  onPress: () => void;
+  destructive?: boolean;
+}) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.textButton}>
-      <Text style={styles.textButtonLabel}>{label}</Text>
+      <Text style={[styles.textButtonLabel, destructive && { color: Palette.danger }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -181,6 +195,8 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 14,
   },
+  /** 탭 화면의 큰 제목(마이페이지)은 첫 카드와 조금 더 띄웁니다. */
+  largeHeader: { paddingBottom: 26 },
   back: {
     width: 44,
     height: 44,
@@ -238,6 +254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  danger: { backgroundColor: Palette.danger },
   primaryDisabled: { opacity: 0.3 },
   primaryLabel: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.textOnPrimary },
   textButton: { alignSelf: 'center', height: 48, paddingHorizontal: 16, justifyContent: 'center' },

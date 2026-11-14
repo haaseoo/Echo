@@ -42,7 +42,14 @@ export default function WithdrawScreen() {
   return (
     <SettingsScreen
       title="회원 탈퇴"
-      footer={<PrimaryButton label="탈퇴하기" onPress={withdraw} disabled={!agreed || sending} />}
+      footer={
+        <PrimaryButton
+          label="탈퇴하기"
+          onPress={withdraw}
+          disabled={!agreed || sending}
+          destructive
+        />
+      }
     >
       <Text style={settingsText.big}>탈퇴하기 전에 확인해 주세요</Text>
       <Card padded>

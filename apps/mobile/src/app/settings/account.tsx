@@ -38,7 +38,11 @@ export default function AccountScreen() {
       footer={
         <>
           <PrimaryButton label="로그아웃" onPress={logout} />
-          <TextButton label="회원 탈퇴" onPress={() => router.push('/settings/withdraw')} />
+          <TextButton
+            label="회원 탈퇴"
+            onPress={() => router.push('/settings/withdraw')}
+            destructive
+          />
         </>
       }
     >

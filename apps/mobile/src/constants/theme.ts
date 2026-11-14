@@ -52,6 +52,8 @@ export const Palette = {
   divider: '#E8E8E8',
   green: '#00A466',
   error: '#F27575',
+  /** 신고·삭제·탈퇴처럼 되돌리기 어려운 동작의 버튼·글자 (2026-11-14). 흰색과의 대비 5.6:1 */
+  danger: '#C62828',
   /** 물음표 핀(운영 질문). 코랄 면 위에는 흰 글자를 씁니다. */
   coral: '#F27575',
   coralSoft: '#FDECEC',
