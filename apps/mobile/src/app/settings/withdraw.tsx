@@ -50,7 +50,7 @@ export default function WithdrawScreen() {
         <CheckLine>
           공개 중인 메모는 공개 시간이 끝날 때까지 남고, 닉네임은 “탈퇴한 사용자”로 보여요.
         </CheckLine>
-        <CheckLine>스크랩북은 바로 지워져요.</CheckLine>
+        <CheckLine>아카이브(내 메모·스크랩)는 바로 지워져요.</CheckLine>
         <CheckLine>
           30일 안에 같은 계정으로 로그인하면 계정을 되살릴 수 있어요. 30일이 지나면 모두 지워져요.
         </CheckLine>

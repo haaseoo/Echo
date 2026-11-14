@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { fontFamily: Fonts.semiBold, fontSize: 26, color: Palette.text },
-  largeTitle: { fontFamily: Fonts.semiBold, fontSize: 30, color: Palette.text },
+  largeTitle: { fontFamily: Fonts.semiBold, fontSize: 24, color: Palette.text },
   content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
   sectionLabel: {

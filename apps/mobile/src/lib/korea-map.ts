@@ -1,10 +1,12 @@
+import type { ArchiveRegion } from '@echo/shared';
+
 /**
  * 아카이브 전국 지도의 모양 데이터입니다.
  * 피그마 「전국 지도 모양 8 - 단순화한 해안선 + 도별 면 (주변 연하게)」(node 37:3230)의 벡터를
  * 그대로 옮겼으며, 좌표는 그 화면(402×874)의 좌표계입니다.
  *
- * 디자인 규칙 (지도 섹션)
- * - 메모를 남긴 시·도만 그린 3단계로 칠하고, 선택한 지역은 가장 진한 그린으로 표시
+ * 디자인 규칙 (지도 섹션, 「전국 지도 모양 1 - 점 지도」)
+ * - 전국을 같은 크기 점으로 그리고, 메모를 남긴 곳은 그린 점 덩어리로 표시 (점 계산은 korea-map-cells.ts)
  * - 북한·중국은 아주 연한 회색 면으로만 칠하고 국경선과 나라 이름은 넣지 않음. 일본은 넣지 않음
  * - 제주·울릉도·독도는 반드시 표시하고, 독도에는 "독도" 라벨
  */
@@ -13,10 +15,8 @@ export const KOREA_MAP_VIEWBOX = { width: 402, height: 874 } as const;
 export const KOREA_MAP_COLORS = {
   sea: '#F2F2F2',
   neighbor: '#E8E8E5',
-  land: '#EDEDEA',
   /** 메모가 없는 곳의 회색 점 (전국 지도 모양 1) */
   cell: '#CBCBC8',
-  border: '#FFFFFF',
   dokdo: '#9E9E99',
   label: '#6B6B6B',
 } as const;
@@ -27,24 +27,8 @@ export const NEIGHBOR_PATHS = [
   'M-80 930L-80 -80L482 -80L240.2 -80L237.2 -72.3L222.2 -60L188.1 -59.2L173.6 -56.6L173 -50.5L187.1 -30.7L179.4 -15.8L171.9 -19.9L153.9 -19.3L125.9 -25.5L113.5 -41.8L101.8 -38.7L94 -33L87.9 -13.7L83.5 -11.3L60.2 17.1L45.8 19.7L41.2 25.6L28.6 33.8L9.6 41.4L5.4 47L-0.5 47.4L-28.2 71.5L-29.5 78.4L-34.8 83.8L-43.7 89.4L-62.8 90.7L-68.9 86.6L-72.6 93.1L-80 94.8Z',
 ] as const;
 
-export type RegionId =
-  | 'seoul'
-  | 'busan'
-  | 'daegu'
-  | 'incheon'
-  | 'gwangju'
-  | 'daejeon'
-  | 'ulsan'
-  | 'sejong'
-  | 'gyeonggi'
-  | 'gangwon'
-  | 'chungbuk'
-  | 'chungnam'
-  | 'jeonbuk'
-  | 'jeonnam'
-  | 'gyeongbuk'
-  | 'gyeongnam'
-  | 'jeju';
+/** 시·도 ID. 서버 보관함 응답의 region과 같은 값입니다. */
+export type RegionId = ArchiveRegion;
 
 export type Region = {
   id: RegionId;
@@ -185,19 +169,3 @@ export const ISLANDS = {
   ulleung: { cx: 320.5, cy: 239, rx: 3.5, ry: 3 },
   dokdo: { cx: 375, cy: 256, r: 2, label: { x: 364, y: 272 } },
 } as const;
-
-/** 그린 3단계 진하기. 선택한 지역은 1(가장 진함)입니다. */
-export const TIER_OPACITY = [0.25, 0.5, 0.7] as const;
-export const SELECTED_OPACITY = 1;
-
-/**
- * 메모 개수를 그린 3단계 중 하나로 나눕니다 (0, 1, 2). 가장 많은 지역을 기준으로 3등분합니다.
- * 메모가 없으면 null(칠하지 않음)입니다.
- */
-export function tierOf(count: number, max: number): 0 | 1 | 2 | null {
-  if (!Number.isFinite(count) || count <= 0 || max <= 0) return null;
-  const ratio = count / max;
-  if (ratio > 2 / 3) return 2;
-  if (ratio > 1 / 3) return 1;
-  return 0;
-}

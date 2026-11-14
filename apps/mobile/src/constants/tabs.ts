@@ -6,7 +6,7 @@
  * `name`은 src/app/(tabs)/ 의 라우트 파일 이름과 같아야 합니다.
  */
 export const TABS = [
-  { name: 'scrapbook', label: '아카이브' },
+  { name: 'archive', label: '아카이브' },
   { name: 'index', label: '지도' },
   { name: 'mypage', label: '마이페이지' },
 ] as const;

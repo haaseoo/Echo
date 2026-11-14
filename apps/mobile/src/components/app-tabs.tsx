@@ -1,12 +1,12 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { ImageSourcePropType } from 'react-native';
 
+import archiveActive from '@/assets/images/tabs/archive-active.png';
+import archiveInactive from '@/assets/images/tabs/archive-inactive.png';
 import mapActive from '@/assets/images/tabs/map-active.png';
 import mapInactive from '@/assets/images/tabs/map-inactive.png';
 import mypageActive from '@/assets/images/tabs/mypage-active.png';
 import mypageInactive from '@/assets/images/tabs/mypage-inactive.png';
-import scrapbookActive from '@/assets/images/tabs/scrapbook-active.png';
-import scrapbookInactive from '@/assets/images/tabs/scrapbook-inactive.png';
 import { TABS, type TabName } from '@/constants/tabs';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 // iOS 26 탭바는 선택되지 않은 탭의 iconColor를 무시하므로, 색을 미리 칠한 이미지를
 // 선택 여부에 따라 바꿔 씁니다 (active: Colors.brand, inactive: Colors.tabInactive).
 const ICONS: Record<TabName, { default: ImageSourcePropType; selected: ImageSourcePropType }> = {
-  scrapbook: { default: scrapbookInactive, selected: scrapbookActive },
+  archive: { default: archiveInactive, selected: archiveActive },
   index: { default: mapInactive, selected: mapActive },
   mypage: { default: mypageInactive, selected: mypageActive },
 };

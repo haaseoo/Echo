@@ -33,7 +33,10 @@ export default function MemoEditScreen() {
     try {
       const result = await api.updateMemo(id, normalized);
       if (result.status === 'held') {
-        Alert.alert('수정본을 확인하고 있어요', '확인이 끝날 때까지 원래 메모가 그대로 보여요.');
+        Alert.alert(
+          '수정본을 확인하고 있어요',
+          '확인이 끝날 때까지 원래 메모가 그대로 보여요. 아카이브에서 확인 중인지 볼 수 있어요.',
+        );
       }
       router.back();
     } catch (err) {

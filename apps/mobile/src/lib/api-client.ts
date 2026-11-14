@@ -1,5 +1,6 @@
 import {
   API_PREFIX,
+  archivePageSchema,
   authTokensSchema,
   errorResponseSchema,
   meSchema,
@@ -11,6 +12,8 @@ import {
   replyPageSchema,
   replyWriteResultSchema,
   scrapResultSchema,
+  type ArchiveKind,
+  type ArchivePage,
   type CreateMemoRequest,
   type ErrorCode,
   type LocationInput,
@@ -245,7 +248,15 @@ export function createApiClient(options: {
       return replyWriteResultSchema.parse(data);
     },
 
-    /** 스크랩(내 스크랩북에 보관)·취소. 보관은 위치 또는 참여자 확인이 필요하고, 취소는 필요 없습니다. */
+    /** 내 보관함(아카이브) 목록. own: 내 메모(검토 중 포함), scrap: 스크랩. 최신 보관순 */
+    async listArchive(kind: ArchiveKind, cursor?: string, limit = 20): Promise<ArchivePage> {
+      const query = new URLSearchParams({ kind, limit: String(limit) });
+      if (cursor) query.set('cursor', cursor);
+      const { data } = await request(`/me/archive?${query.toString()}`);
+      return archivePageSchema.parse(data);
+    },
+
+    /** 스크랩(내 아카이브에 보관)·취소. 보관은 위치 또는 참여자 확인이 필요하고, 취소는 필요 없습니다. */
     async setScrap(memoId: string, scrapped: boolean, location?: LocationInput): Promise<boolean> {
       const path = `/memos/${encodeURIComponent(memoId)}/scrap`;
       const { data } = scrapped
