@@ -278,7 +278,13 @@ export function createThreadService({ db, now, moderate }: Deps) {
     const [row] = await db
       .select({ id: archiveItems.id })
       .from(archiveItems)
-      .where(and(eq(archiveItems.ownerId, userId), eq(archiveItems.sourceMemoId, memoId)));
+      .where(
+        and(
+          eq(archiveItems.ownerId, userId),
+          eq(archiveItems.kind, 'scrap'),
+          eq(archiveItems.sourceMemoId, memoId),
+        ),
+      );
     return Boolean(row);
   }
 
@@ -311,15 +317,13 @@ export function createThreadService({ db, now, moderate }: Deps) {
     },
 
     /**
-     * 스크랩: 다른 사람의 메모를 스크랩 허용한 경우에만 내 보관함에 복사본으로 저장합니다.
-     * 공개 메모가 만료·삭제되어도 보관 항목은 남습니다. 내 메모는 스크랩하지 않습니다.
+     * 스크랩: 내 메모, 또는 작성자가 스크랩을 허용한 다른 사람의 메모를 내 보관함에 복사본으로 저장합니다.
+     * 공개 메모가 만료·삭제되어도 보관 항목은 남습니다.
      */
     async scrap(userId: string, memoId: string, location?: LocationInput): Promise<ScrapResult> {
       const row = await openThread(db, userId, memoId, location);
-      if (row.authorId === userId) {
-        throw new ApiError(403, 'FORBIDDEN', '내 메모는 스크랩할 수 없어요.');
-      }
-      if (!row.scrapAllowed) {
+      const mine = row.authorId === userId;
+      if (!mine && !row.scrapAllowed) {
         throw new ApiError(403, 'SCRAP_NOT_ALLOWED', '작성자가 스크랩을 허용하지 않은 메모예요.');
       }
       await db
@@ -330,6 +334,9 @@ export function createThreadService({ db, now, moderate }: Deps) {
           sourceMemoId: memoId,
           body: row.body,
           gridId: row.gridId,
+          mine,
+          authorNickname: mine || row.authorWithdrawnAt ? null : row.nickname,
+          placeName: row.questionPlace,
           memoDate: displayDate(row.publishedAt),
           archivedAt: now(),
         })
@@ -341,7 +348,13 @@ export function createThreadService({ db, now, moderate }: Deps) {
     async unscrap(userId: string, memoId: string): Promise<ScrapResult> {
       await db
         .delete(archiveItems)
-        .where(and(eq(archiveItems.ownerId, userId), eq(archiveItems.sourceMemoId, memoId)));
+        .where(
+          and(
+            eq(archiveItems.ownerId, userId),
+            eq(archiveItems.kind, 'scrap'),
+            eq(archiveItems.sourceMemoId, memoId),
+          ),
+        );
       return { scrapped: false };
     },
 

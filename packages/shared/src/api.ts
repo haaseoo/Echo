@@ -230,7 +230,7 @@ export const memoThreadSchema = z.object({
   reactions: reactionSummarySchema,
   replies: replyPageSchema,
   replyCount: z.number().int(),
-  /** 내 스크랩북에 보관했는지 (개수는 공개하지 않습니다) */
+  /** 내 아카이브에 스크랩했는지 (개수는 공개하지 않습니다) */
   scrapped: z.boolean(),
 });
 
@@ -271,3 +271,78 @@ export const nearbyResponseSchema = z.object({
   questions: z.array(nearbyQuestionSchema),
 });
 export type NearbyResponse = z.infer<typeof nearbyResponseSchema>;
+
+// ---- 개인 보관함 (아카이브) ----
+
+/** 시·도. 아카이브 전국 지도의 지역과 같은 값입니다. */
+export const ARCHIVE_REGIONS = [
+  'seoul',
+  'busan',
+  'daegu',
+  'incheon',
+  'gwangju',
+  'daejeon',
+  'ulsan',
+  'sejong',
+  'gyeonggi',
+  'gangwon',
+  'chungbuk',
+  'chungnam',
+  'jeonbuk',
+  'jeonnam',
+  'gyeongbuk',
+  'gyeongnam',
+  'jeju',
+] as const;
+export const archiveRegionSchema = z.enum(ARCHIVE_REGIONS);
+export type ArchiveRegion = z.infer<typeof archiveRegionSchema>;
+
+export const archiveKindSchema = z.enum(['own', 'scrap']);
+export type ArchiveKind = z.infer<typeof archiveKindSchema>;
+
+/** 보관함 목록 요청 (쿼리스트링). 위치 정보는 받지 않습니다. */
+export const archiveListQuerySchema = z.object({
+  kind: archiveKindSchema,
+  cursor: z.string().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type ArchiveListQuery = z.infer<typeof archiveListQuerySchema>;
+
+/**
+ * 보관함 항목. 내 메모(own)는 공개되면 자동으로, 스크랩(scrap)은 직접 보관한 복사본입니다.
+ * 정확한 작성 시각은 주지 않고 날짜만 줍니다.
+ */
+export const archiveItemSchema = z.object({
+  id: z.string(),
+  kind: archiveKindSchema,
+  /** 원본 메모가 아직 공개 중이면 그 ID (상세 화면으로 이동). 공개가 끝났거나 지워졌으면 null */
+  memoId: z.string().nullable(),
+  body: z.string(),
+  /** 장소 이름. 지금은 질문의 장소 이름이나 구 이름이며, 찾지 못하면 null */
+  placeName: z.string().nullable(),
+  region: archiveRegionSchema.nullable(),
+  /** 원본 메모 공개 날짜 (한국 시간, YYYY-MM-DD). 검토 중이면 작성 날짜 */
+  date: z.iso.date(),
+  /** review: 검토 중(작성자 본인에게만), live: 공개 중, ended: 공개 종료 */
+  status: z.enum(['review', 'live', 'ended']),
+  /** 공개 중일 때만 */
+  expiresAt: z.iso.datetime().nullable(),
+  replyCount: z.number().int().nonnegative().nullable(),
+  reactionCount: z.number().int().nonnegative().nullable(),
+  /** 스크랩: 원본 작성자의 스레드 닉네임. 내 메모를 스크랩했거나 알 수 없으면 null */
+  authorNickname: z.string().nullable(),
+  /** 스크랩한 메모가 내 메모인지 */
+  mine: z.boolean(),
+  /**
+   * 공개 중인 내 메모의 수정본이 검토 중인지 (작성자 본인에게만). 검토가 끝날 때까지
+   * 원래 내용이 공개되므로 body는 원래 내용입니다. 수정본 본문과 검토 사유는 주지 않습니다.
+   */
+  editInReview: z.boolean(),
+});
+export type ArchiveItem = z.infer<typeof archiveItemSchema>;
+
+export const archivePageSchema = z.object({
+  items: z.array(archiveItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ArchivePage = z.infer<typeof archivePageSchema>;

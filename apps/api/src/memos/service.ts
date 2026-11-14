@@ -34,6 +34,7 @@ import {
 
 import type { Database } from '../db';
 import {
+  archiveItems,
   memoRequests,
   memos,
   moderationLogs,
@@ -326,6 +327,18 @@ export function createMemoService({ db, now, moderate }: Deps) {
               joinedAt: decidedAt,
             });
             const row = (await findMemo(memo!.id, tx))!;
+            // 내 메모는 공개될 때 내 보관함(own)에 자동으로 보관합니다. 공개가 끝나도 나에게는 남습니다.
+            await tx.insert(archiveItems).values({
+              ownerId: userId,
+              kind: 'own',
+              sourceMemoId: memo!.id,
+              body,
+              gridId,
+              mine: true,
+              placeName: row.questionPlace,
+              memoDate: displayDate(decidedAt),
+              archivedAt: decidedAt,
+            });
             result = {
               status: 201,
               body: { data: { status: 'published', memo: toMemo(row, userId) } },
@@ -505,6 +518,17 @@ export function createMemoService({ db, now, moderate }: Deps) {
             .update(memos)
             .set({ body, scrapAllowed, editedAt: decidedAt })
             .where(eq(memos.id, memoId));
+          // 내 보관함(own)의 복사본도 고친 내용으로 바꿉니다. 스크랩한 복사본은 그대로 둡니다.
+          await tx
+            .update(archiveItems)
+            .set({ body })
+            .where(
+              and(
+                eq(archiveItems.ownerId, userId),
+                eq(archiveItems.kind, 'own'),
+                eq(archiveItems.sourceMemoId, memoId),
+              ),
+            );
           const updated = (await findMemo(memoId, tx))!;
           return {
             status: 200,

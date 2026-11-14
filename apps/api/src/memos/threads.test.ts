@@ -26,6 +26,10 @@ import {
 
 afterAll(closeDb);
 
+/** 스크랩한 항목만 (내 메모는 공개될 때 own으로 자동 보관되므로 따로 셉니다) */
+const scraps = (db: Harness['db']) =>
+  db.select().from(archiveItems).where(eq(archiveItems.kind, 'scrap'));
+
 async function seed(h: Harness) {
   const author = await h.login();
   const memoId = (await author.createMemo('원본 메모')).body.data.memo.id as string;
@@ -299,14 +303,20 @@ describe('스크랩', () => {
       const res = await reader.put(`/memos/${memoId}/scrap`, { location: HERE });
       expect(res.body.data).toEqual({ scrapped: true });
       await reader.put(`/memos/${memoId}/scrap`, { location: HERE });
-      expect(await db.select().from(archiveItems)).toHaveLength(1);
+      expect(await scraps(db)).toHaveLength(1);
       const thread = await reader.post(`/memos/${memoId}/thread`, { location: HERE });
       expect(thread.body.data.scrapped).toBe(true);
 
       h.clock.advance(24 * HOUR + 8 * 24 * HOUR);
       await runCleanup(db, h.clock.now());
-      const [item] = await db.select().from(archiveItems);
-      expect(item).toMatchObject({ body: '원본 메모', sourceMemoId: null, kind: 'scrap' });
+      const [item] = await scraps(db);
+      expect(item).toMatchObject({
+        body: '원본 메모',
+        sourceMemoId: null,
+        kind: 'scrap',
+        mine: false,
+      });
+      expect(item!.authorNickname).toBeTruthy();
     }));
 
   it('스크랩을 취소할 수 있다', () =>
@@ -317,10 +327,10 @@ describe('스크랩', () => {
       await reader.put(`/memos/${memoId}/scrap`, { location: HERE });
       const res = await reader.delete(`/memos/${memoId}/scrap`);
       expect(res.body.data).toEqual({ scrapped: false });
-      expect(await db.select().from(archiveItems)).toHaveLength(0);
+      expect(await scraps(db)).toHaveLength(0);
     }));
 
-  it('스크랩 비허용 메모, 내 메모, 격자 밖에서는 보관하지 않는다', () =>
+  it('스크랩 비허용 메모와 격자 밖에서는 보관하지 않는다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);
       const author = await h.login();
@@ -334,8 +344,23 @@ describe('스크랩', () => {
       const denied = await reader.put(`/memos/${closed}/scrap`, { location: HERE });
       expect(denied.status).toBe(403);
       expect(denied.body.error.code).toBe('SCRAP_NOT_ALLOWED');
-      expect((await author.put(`/memos/${open}/scrap`, { location: HERE })).status).toBe(403);
       expect((await reader.put(`/memos/${open}/scrap`, { location: NEXT_CELL })).status).toBe(403);
-      expect(await db.select().from(archiveItems)).toHaveLength(0);
+      expect(await scraps(db)).toHaveLength(0);
+    }));
+
+  it('내 메모도 스크랩할 수 있고, 스크랩을 허용하지 않은 내 메모도 된다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const author = await h.login();
+      const memoId = (
+        await author.createMemo('내 메모', HERE, randomUUID(), { scrapAllowed: false })
+      ).body.data.memo.id;
+
+      const res = await author.put(`/memos/${memoId}/scrap`, { location: HERE });
+      expect(res.body.data).toEqual({ scrapped: true });
+      const [item] = await scraps(db);
+      expect(item).toMatchObject({ mine: true, authorNickname: null });
+      // 자동 보관(own)과 스크랩이 따로 있다
+      expect(await db.select().from(archiveItems)).toHaveLength(2);
     }));
 });

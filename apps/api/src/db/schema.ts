@@ -216,7 +216,8 @@ export const reactions = pgTable(
 /**
  * 개인 보관함. 공개 메모와 별도로 복사본을 저장해, 공개가 끝나거나 원본이 지워져도 남습니다.
  * 원본 메모가 지워지면 source_memo_id만 null이 됩니다. 사용자가 지우기 전까지 유지합니다.
- * own(내 메모 자동 보관)은 아직 쓰지 않고, 지금은 다른 사람 메모의 scrap만 저장합니다.
+ * own은 내 메모가 공개될 때 자동으로, scrap은 사용자가 직접 보관한 메모(내 메모 포함)입니다.
+ * 같은 메모가 own과 scrap에 함께 있을 수 있습니다.
  */
 export const archiveItems = pgTable(
   'archive_items',
@@ -230,12 +231,22 @@ export const archiveItems = pgTable(
     body: text('body').notNull(),
     /** 대략적 위치(100m 격자). 원본 좌표는 저장하지 않습니다. */
     gridId: text('grid_id').notNull(),
+    /** 원본 작성자의 스레드 닉네임 (스크랩 카드에 표시). 내 메모면 null */
+    authorNickname: text('author_nickname'),
+    /** 원본이 보관한 사람 자신의 메모인지 */
+    mine: boolean('mine').notNull().default(false),
+    /** 물음표 질문에 답한 메모면 그 장소 이름. 질문이 지워져도 남깁니다. */
+    placeName: text('place_name'),
     /** 원본 메모 공개 날짜 (한국 시간, 날짜만) */
     memoDate: date('memo_date').notNull(),
     archivedAt: timestamptz('archived_at').notNull(),
   },
   (table) => [
-    uniqueIndex('archive_items_owner_source_idx').on(table.ownerId, table.sourceMemoId),
+    uniqueIndex('archive_items_owner_kind_source_idx').on(
+      table.ownerId,
+      table.kind,
+      table.sourceMemoId,
+    ),
     index('archive_items_owner_idx').on(table.ownerId, table.archivedAt),
   ],
 );

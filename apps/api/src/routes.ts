@@ -1,4 +1,5 @@
 import {
+  archiveListQuerySchema,
   createMemoRequestSchema,
   createReplyRequestSchema,
   devLoginRequestSchema,
@@ -17,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { createArchiveService } from './archive/service';
 import { currentUserId, requireAuth } from './auth/middleware';
 import type { ProviderVerifiers } from './auth/providers';
 import type { AuthService } from './auth/service';
@@ -61,6 +63,7 @@ function memoIdParam(value: unknown): string {
  */
 export function createApiRouter(deps: ApiDeps): Router {
   const router = Router();
+  const archive = createArchiveService({ db: deps.db, now: deps.now });
 
   // ---- 인증 (토큰 불필요) ----
 
@@ -179,6 +182,14 @@ export function createApiRouter(deps: ApiDeps): Router {
   router.delete('/memos/:memoId/scrap', async (req, res) => {
     const memoId = memoIdParam(req.params.memoId);
     res.json({ data: await deps.threads.unscrap(currentUserId(res), memoId) });
+  });
+
+  // ---- 개인 보관함 (아카이브) ----
+
+  // 쿼리스트링에는 종류·커서·개수만 받습니다. 위치 정보는 받지 않습니다.
+  router.get('/me/archive', async (req, res) => {
+    const query = parseBody(archiveListQuerySchema, req.query);
+    res.json({ data: await archive.list(currentUserId(res), query) });
   });
 
   router.patch('/memos/:memoId', async (req, res) => {
