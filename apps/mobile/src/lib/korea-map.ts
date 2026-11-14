@@ -14,6 +14,8 @@ export const KOREA_MAP_COLORS = {
   sea: '#F2F2F2',
   neighbor: '#E8E8E5',
   land: '#EDEDEA',
+  /** 메모가 없는 곳의 회색 점 (전국 지도 모양 1) */
+  cell: '#CBCBC8',
   border: '#FFFFFF',
   dokdo: '#9E9E99',
   label: '#6B6B6B',
@@ -165,7 +167,8 @@ export const REGIONS: readonly Region[] = [
     id: 'busan',
     name: '부산',
     fullName: '부산광역시',
-    label: { x: 223, y: 393 },
+    // 지역이 작아 라벨이 점을 가리지 않게 오른쪽 바다에 둡니다.
+    label: { x: 278, y: 386 },
     path: 'M236.4 382.4L226.5 397.5L222.6 396L224.4 400.8L221.8 398.5L218.1 401.9L217.3 399L211 398.8L209.4 402.8L211.4 397.1L208.8 393.7L219.8 388.7L230.9 378.5L236.4 382.4Z',
   },
   {

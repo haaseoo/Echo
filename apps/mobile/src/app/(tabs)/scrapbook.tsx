@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NationalMap } from '@/components/national-map';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { SAMPLE_REGIONS, shortDate, type RegionSummary } from '@/lib/archive-regions';
-import { REGIONS, TIER_OPACITY, type RegionId } from '@/lib/korea-map';
+import { REGIONS, type RegionId } from '@/lib/korea-map';
 
 const INK = '#111111';
 const SECONDARY = '#6B6B6B';
@@ -18,7 +18,7 @@ type Source = 'mine' | 'scrap';
 type ViewMode = 'map' | 'list';
 
 /**
- * 아카이브 (피그마 「전국 지도 모양 8」 기준).
+ * 아카이브 (피그마 「전국 지도 모양 1 - 점 지도」 기준).
  * 내 메모를 시·도별로 전국 지도에 보여 줍니다. 서버 기능이 아직 없어 개발 빌드에서만 예시 데이터를 씁니다.
  * 스크랩과 목록 보기는 준비 중입니다.
  */
@@ -31,7 +31,6 @@ export default function ArchiveScreen() {
   );
 
   const counts = Object.fromEntries(regions.map((item) => [item.region, item.count]));
-  const total = regions.reduce((sum, item) => sum + item.count, 0);
   const summary = regions.find((item) => item.region === selected) ?? null;
   const showMap = source === 'mine' && view === 'map';
 
@@ -50,9 +49,6 @@ export default function ArchiveScreen() {
           style={styles.sourceTabs}
         />
         <View style={styles.row}>
-          <View style={styles.period}>
-            <Text style={styles.periodText}>전체 기간 · 메모 {total}</Text>
-          </View>
           <Segmented
             options={[
               { value: 'map', label: '지도' },
@@ -67,7 +63,6 @@ export default function ArchiveScreen() {
       </SafeAreaView>
 
       <View style={styles.bottom} pointerEvents="box-none">
-        {showMap && regions.length > 0 && <Legend />}
         <View style={styles.card}>
           {!showMap ? (
             <Text style={styles.hint}>준비 중이에요.</Text>
@@ -106,18 +101,6 @@ function RegionCard({ summary }: { summary: RegionSummary }) {
       ))}
       <Text style={styles.hint}>다른 지역을 누르면 바꿔 볼 수 있어요</Text>
     </>
-  );
-}
-
-function Legend() {
-  return (
-    <View style={styles.legend}>
-      <View style={[styles.legendBox, { opacity: TIER_OPACITY[0] }]} />
-      <Text style={styles.legendText}>적음</Text>
-      <View style={[styles.legendBox, { opacity: TIER_OPACITY[1] }]} />
-      <View style={[styles.legendBox, { opacity: TIER_OPACITY[2] }]} />
-      <Text style={styles.legendText}>많음</Text>
-    </View>
   );
 }
 
@@ -173,15 +156,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F2F2' },
   top: { paddingHorizontal: 26, gap: 12 },
   sourceTabs: { marginTop: Spacing.two },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  period: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-  },
-  periodText: { fontFamily: Fonts.semiBold, fontSize: 14, color: INK },
+  // 지도/목록 전환만 오른쪽에 둡니다 (전체 기간·메모 개수 표시는 2026-11-14에 뺌).
+  row: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
   sample: { fontFamily: Fonts.regular, fontSize: 12, color: SECONDARY },
   segmented: {
     flexDirection: 'row',
@@ -202,9 +178,6 @@ const styles = StyleSheet.create({
     bottom: 100,
     gap: 22,
   },
-  legend: { flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 6 },
-  legendBox: { width: 14, height: 14, borderRadius: 4, backgroundColor: Colors.brand },
-  legendText: { fontFamily: Fonts.regular, fontSize: 12, color: SECONDARY },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,

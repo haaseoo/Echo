@@ -1,6 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import pretendardRegular from '@/assets/fonts/Pretendard-Regular.otf';
 import pretendardSemiBold from '@/assets/fonts/Pretendard-SemiBold.otf';
@@ -21,18 +22,23 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="cell" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="memo" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="memo-edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="onboarding"
-          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
-        />
-      </Stack>
-    </ThemeProvider>
+    // 아카이브 전국 지도의 확대·이동 제스처에 필요합니다.
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="cell" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="memo" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="memo-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="onboarding"
+            options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+          />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
