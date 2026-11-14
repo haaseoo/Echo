@@ -13,11 +13,11 @@ export const MAPLIBRE_VERSION = '4.7.1';
 const TILES_URL = 'https://tiles.openfreemap.org/planet';
 const GLYPHS_URL = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
-/** 디자인 규칙의 지도 색 (map/ground, map/park, bg/subtle) */
+/** 디자인 규칙의 지도 색 (map/ground, map/park). 물은 아주 연한 하늘색(2026-11-14 시안 A) */
 export const MAP_COLORS = {
   ground: '#EDEDEA',
   park: '#DDEFE3',
-  water: '#F2F2F2',
+  water: '#DFECF5',
   road: '#FFFFFF',
   label: '#9E9E9E',
   poi: '#6B6B6B',
@@ -234,7 +234,7 @@ export function buildMapLibreMapHtml(): string {
     background: ${Colors.brand};
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
-  /* 메모 핀: 흰 알약 + 말풍선 아이콘 + 개수. 내가 열 수 있는 칸은 검정 알약 (디자인 규칙) */
+  /* 메모 핀: 흰 알약 + 말풍선 아이콘 + 개수. 내가 열 수 있는 칸은 주 버튼과 같은 짙은 회색 알약 */
   .memo-pin {
     box-sizing: border-box;
     display: flex;
@@ -249,7 +249,7 @@ export function buildMapLibreMapHtml(): string {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
   }
   .memo-pin svg { width: 14px; height: 14px; }
-  .memo-pin.open { background: #111; color: #fff; }
+  .memo-pin.open { background: ${Palette.primary}; color: #fff; }
   /* 물음표 핀: 운영자 질문. 사용자 메모와 구분되게 코랄 원 + 물음표 */
   .question-pin {
     box-sizing: border-box;

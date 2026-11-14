@@ -42,7 +42,8 @@ export const Palette = {
   background: '#F6F6F6',
   surface: '#FFFFFF',
   subtle: '#F2F2F2',
-  primary: '#111111',
+  /** 주 버튼. 순검정이 너무 강하다는 의견으로 짙은 회색으로 바꿈 (2026-11-14) */
+  primary: '#2B2B2B',
   brandSoft: '#E6F6EE',
   text: '#111111',
   textSecondary: '#6B6B6B',
