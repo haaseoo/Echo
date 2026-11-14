@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
-    "question": "pnpm --filter @echo/api question"
+    "question": "pnpm --filter @echo/api question",
+    "seed:memos": "pnpm --filter @echo/api seed:memos"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

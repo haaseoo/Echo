@@ -10,7 +10,8 @@
     "db:migrate": "drizzle-kit migrate",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "question": "tsx --env-file-if-exists=../../.env src/scripts/questions.ts"
+    "question": "tsx --env-file-if-exists=../../.env src/scripts/questions.ts",
+    "seed:memos": "tsx --env-file-if-exists=../../.env src/scripts/seed-memos.ts"
   },
   "dependencies": {
     "@echo/shared": "workspace:*",
