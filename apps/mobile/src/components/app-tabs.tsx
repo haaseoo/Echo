@@ -11,7 +11,7 @@ import { TABS, type TabName } from '@/constants/tabs';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-// 탭 아이콘은 Lucide(https://lucide.dev, ISC)의 map, book-open, user-round SVG를 PNG로 변환한 것입니다.
+// 탭 아이콘은 Lucide(https://lucide.dev, ISC)의 map-pin, bookmark, user SVG를 PNG로 변환한 것입니다.
 // iOS 26 탭바는 선택되지 않은 탭의 iconColor를 무시하므로, 색을 미리 칠한 이미지를
 // 선택 여부에 따라 바꿔 씁니다 (active: Colors.brand, inactive: Colors.tabInactive).
 const ICONS: Record<TabName, { default: ImageSourcePropType; selected: ImageSourcePropType }> = {

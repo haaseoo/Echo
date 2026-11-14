@@ -7,8 +7,8 @@ import { INITIAL_TAB, TABS } from './tabs';
 const appDir = fileURLToPath(new URL('../app/(tabs)/', import.meta.url));
 
 describe('하단 탭', () => {
-  it('스크랩북 · 지도 · 마이페이지 3개를 이 순서로 둔다', () => {
-    expect(TABS.map((tab) => tab.label)).toEqual(['스크랩북', '지도', '마이페이지']);
+  it('아카이브 · 지도 · 마이페이지 3개를 이 순서로 둔다', () => {
+    expect(TABS.map((tab) => tab.label)).toEqual(['아카이브', '지도', '마이페이지']);
   });
 
   it('지도 탭이 가운데에 있고 앱 시작 시 선택된다', () => {
