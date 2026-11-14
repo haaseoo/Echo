@@ -8,16 +8,7 @@ import {
 } from '@echo/shared';
 import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  ArrowUp,
-  Bookmark,
-  Ellipsis,
-  HeartHandshake,
-  PawPrint,
-  Rose,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { ArrowUp, Bookmark, Ellipsis, X } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -34,6 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemoMenu } from '@/components/memo-menu';
+import { ReactionButton } from '@/components/reaction-button';
 import { Fonts, Palette } from '@/constants/theme';
 import { api, ApiRequestError } from '@/lib/api';
 import { remainingLabel } from '@/lib/grid-overlay';
@@ -45,14 +37,8 @@ import {
   replyErrorMessage,
   scrapErrorMessage,
 } from '@/lib/memo-messages';
-import { REACTION_LABELS, toggleReaction } from '@/lib/reactions';
+import { toggleReaction } from '@/lib/reactions';
 import { createRequestKey } from '@/lib/request-key';
-
-const REACTION_ICONS: Record<ReactionKind, LucideIcon> = {
-  hug_heart: HeartHandshake,
-  paw: PawPrint,
-  rose: Rose,
-};
 
 /** "더 보기"에서 한 번에 받는 답장 수. 남은 답장을 끝까지 이어서 받습니다. */
 const MORE_PAGE_SIZE = 50;
@@ -198,7 +184,7 @@ export default function MemoScreen() {
       const saved = await api.setScrap(memo.id, next, next ? await currentLocation() : undefined);
       setState((s) => (s.phase === 'ready' ? { ...s, scrapped: saved } : s));
       setNotice({
-        text: saved ? '스크랩북에 보관했어요.' : '스크랩을 취소했어요.',
+        text: saved ? '아카이브에 보관했어요.' : '스크랩을 취소했어요.',
         warning: false,
       });
     } catch (err) {
@@ -357,24 +343,15 @@ export default function MemoScreen() {
             <Text style={styles.memoBody}>{memo.body}</Text>
 
             <View style={styles.reactions}>
-              {REACTION_KINDS.map((kind) => {
-                const Icon = REACTION_ICONS[kind];
-                const selected = reactions.mine.includes(kind);
-                const color = selected ? Palette.textOnPrimary : Palette.text;
-                return (
-                  <Pressable
-                    key={kind}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${REACTION_LABELS[kind]} ${reactions.counts[kind]}개`}
-                    onPress={() => void react(kind)}
-                    style={[styles.reaction, selected && styles.reactionOn]}
-                  >
-                    <Icon size={18} color={color} strokeWidth={2} />
-                    <Text style={[styles.reactionCount, { color }]}>{reactions.counts[kind]}</Text>
-                  </Pressable>
-                );
-              })}
+              {REACTION_KINDS.map((kind) => (
+                <ReactionButton
+                  key={kind}
+                  kind={kind}
+                  count={reactions.counts[kind]}
+                  selected={reactions.mine.includes(kind)}
+                  onPress={() => void react(kind)}
+                />
+              ))}
               <View style={styles.flex} />
               {!memo.isMine && (
                 <Pressable
@@ -604,17 +581,7 @@ const styles = StyleSheet.create({
   memoBody: { fontFamily: Fonts.regular, fontSize: 20, lineHeight: 31, color: Palette.text },
   body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22, color: Palette.text },
   reactions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  reaction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    backgroundColor: Palette.subtle,
-  },
   reactionOn: { backgroundColor: Palette.primary },
-  reactionCount: { fontFamily: Fonts.semiBold, fontSize: 14 },
   scrap: {
     width: 36,
     height: 36,

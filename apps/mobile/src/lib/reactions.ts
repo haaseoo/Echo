@@ -23,3 +23,33 @@ export function toggleReaction(
     : summary.mine.filter((kind) => kind !== pressed);
   return { active, optimistic: { counts, mine } };
 }
+
+/** 반응 아이콘 모션의 한 단계. 이전 단계 값에서 이 값까지 duration(ms) 동안 움직입니다. */
+export type MotionStep = {
+  scale: number;
+  /** 도(deg) */
+  rotate: number;
+  /** 위로 음수(px) */
+  translateY: number;
+  duration: number;
+};
+
+const step = (duration: number, scale = 1, rotate = 0, translateY = 0): MotionStep => ({
+  scale,
+  rotate,
+  translateY,
+  duration,
+});
+
+/**
+ * 반응을 남길 때 아이콘 모션. 종류마다 성격이 다르고, 모두 제자리(크기 1, 회전 0)로 끝납니다.
+ * - 허그하트: 두 번 두근거림
+ * - 발바닥: 살짝 들었다가 꾹 찍음
+ * - 장미: 좌우로 흔들리며 피어남
+ * 기기의 '동작 줄이기'가 켜져 있으면 모션 없이 색만 바뀝니다.
+ */
+export const REACTION_MOTIONS: Record<ReactionKind, readonly MotionStep[]> = {
+  hug_heart: [step(120, 1.3), step(100, 0.92), step(100, 1.15), step(130)],
+  paw: [step(110, 1.1, -14, -4), step(90, 0.9, 0, 1), step(150)],
+  rose: [step(120, 1.15, 14), step(120, 1.05, -10), step(110, 1, 5), step(110)],
+};
