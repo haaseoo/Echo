@@ -308,38 +308,33 @@ export function buildMapLibreMapHtml(): string {
     var marker = new maplibregl.Marker({ element: dot });
     var current = null;
     /*
-     * 메아리 링: 피그마 「Echo rings · Loop」. 내 칸 중심의 그린 이중 원
-     * (바깥 r47.5 · 1px · 22%, 안쪽 r31.25 · 1.5px · 45%)이 중심을 유지한 채
-     * 0.85× ↔ 1.15×, 투명도 0.72 ↔ 1.00으로 1.2초 ease-in-out 왕복합니다.
+     * 메아리 링: LottieFiles 「Circle Fade Loader」(Lottie Simple License)의 움직임을
+     * 우리 그린으로 옮겼습니다. 반투명(10%) 원판이 0.67초마다 하나씩 생겨
+     * 3초 동안 r0 → r80으로 일정하게 커지고, 마지막 0.67초에 사라집니다.
+     * 원판이 겹쳐 가운데는 진하고 바깥은 옅게 퍼집니다.
      * HTML 마커 안에서 CSS로 움직이면 WKWebView가 멈춘 사본과 움직이는 사본을
      * 겹쳐 그리므로, 지도(GL) circle 레이어로 그리고 매 프레임 크기만 바꿉니다.
      */
-    var RING_OUTER = { r: 47.5, width: 1, opacity: 0.22 };
-    var RING_INNER = { r: 31.25, width: 1.5, opacity: 0.45 };
-    var RING_HALF_PERIOD = 1200;
+    var WAVE = { to: 80, life: 3000, fade: 667, interval: 667, count: 5, opacity: 0.1 };
+    WAVE.cycle = WAVE.interval * WAVE.count;
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var ringsShown = false;
     var ringsFrame = 0;
-    function ringPaint(id, ring, scale, opacity) {
-      // circle-radius는 선 안쪽까지의 반지름이므로 선 굵기의 절반을 뺍니다.
-      map.setPaintProperty(id, 'circle-radius', ring.r * scale - ring.width / 2);
-      map.setPaintProperty(id, 'circle-stroke-opacity', ring.opacity * opacity);
-    }
     function drawRings(now) {
       ringsFrame = 0;
-      if (!ringsShown) return;
-      var scale = 1;
-      var opacity = 1;
-      if (!reduceMotion) {
-        var t = (now % (RING_HALF_PERIOD * 2)) / RING_HALF_PERIOD;
-        var x = t <= 1 ? t : 2 - t;
-        var eased = 0.5 - 0.5 * Math.cos(Math.PI * x);
-        scale = 0.85 + 0.3 * eased;
-        opacity = 0.72 + 0.28 * eased;
+      if (!ringsShown || reduceMotion) return;
+      for (var i = 0; i < WAVE.count; i++) {
+        var age = ((now - WAVE.interval * i) % WAVE.cycle + WAVE.cycle) % WAVE.cycle;
+        var id = 'echo-wave-' + i;
+        if (age >= WAVE.life) {
+          map.setPaintProperty(id, 'circle-opacity', 0);
+          continue;
+        }
+        var fadeLeft = Math.min(1, (WAVE.life - age) / WAVE.fade);
+        map.setPaintProperty(id, 'circle-radius', WAVE.to * (age / WAVE.life));
+        map.setPaintProperty(id, 'circle-opacity', WAVE.opacity * fadeLeft);
       }
-      ringPaint('echo-ring-outer', RING_OUTER, scale, opacity);
-      ringPaint('echo-ring-inner', RING_INNER, scale, opacity);
-      if (!reduceMotion && map.getZoom() >= ${GRID_MIN_ZOOM}) {
+      if (map.getZoom() >= ${GRID_MIN_ZOOM}) {
         ringsFrame = requestAnimationFrame(drawRings);
       }
     }
@@ -373,19 +368,19 @@ export function buildMapLibreMapHtml(): string {
         paint: { 'line-color': '${Colors.brand}', 'line-opacity': 0.8, 'line-width': 2 },
       });
       map.addSource('echo-rings', { type: 'geojson', data: EMPTY });
-      [['echo-ring-outer', RING_OUTER], ['echo-ring-inner', RING_INNER]].forEach(function (item) {
+      for (var w = 0; w < WAVE.count; w++) {
+        // 동작 줄이기가 켜져 있으면 원판 하나만 멈춘 채로 보여 줍니다.
+        var still = reduceMotion && w === 0;
         map.addLayer({
-          id: item[0], type: 'circle', source: 'echo-rings', minzoom: ${GRID_MIN_ZOOM},
+          id: 'echo-wave-' + w, type: 'circle', source: 'echo-rings', minzoom: ${GRID_MIN_ZOOM},
           paint: {
-            'circle-radius': item[1].r - item[1].width / 2,
-            'circle-opacity': 0,
-            'circle-stroke-width': item[1].width,
-            'circle-stroke-color': '${Colors.brand}',
-            'circle-stroke-opacity': item[1].opacity,
+            'circle-radius': still ? WAVE.to / 2 : 0,
+            'circle-color': '${Colors.brand}',
+            'circle-opacity': still ? WAVE.opacity * 2 : 0,
             'circle-pitch-alignment': 'map',
           },
         });
-      });
+      }
 
       window.echoMap = {
         setLocation: function (latitude, longitude) {
