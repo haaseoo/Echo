@@ -266,7 +266,7 @@ paths:
                       currentGridId: { type: string }
                       questions:
                         type: array
-                        description: 물음표 핀. 운영자가 장소(격자)마다 써 둔 질문
+                        description: 물음표 핀. 운영자가 장소(격자)마다 써 둔 질문. 거리와 관계없이 모두 주고, 답하기는 accessible인 칸에서만
                         items:
                           type: object
                           required: [id, gridId, center, placeName, body, accessible]

@@ -16,7 +16,7 @@ import { createQuestionService } from './service';
 afterAll(closeDb);
 
 describe('물음표 핀', () => {
-  it('주변 조회에 질문을 함께 주고, 내가 있는 격자의 질문만 답할 수 있다고 표시한다', () =>
+  it('주변 조회에 질문을 거리와 관계없이 모두 주고, 내가 있는 격자의 질문만 답할 수 있다고 표시한다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);
       const questions = createQuestionService({ db, now: h.clock.now });
@@ -41,8 +41,10 @@ describe('물음표 핀', () => {
 
       const next = await user.post('/memos/nearby', { location: NEXT_CELL });
       expect(next.body.data.questions[0].accessible).toBe(false);
+      // 물음표 핀은 멀리 있어도 보이고, 답하기만 막힙니다.
       const far = await user.post('/memos/nearby', { location: FAR_AWAY });
-      expect(far.body.data.questions).toEqual([]);
+      expect(far.body.data.questions).toHaveLength(1);
+      expect(far.body.data.questions[0].accessible).toBe(false);
     }));
 
   it('질문에 답한 메모는 질문과 함께 공개되고, 질문이 지워져도 메모는 남는다', () =>

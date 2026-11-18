@@ -384,7 +384,10 @@ export function createMemoService({ db, now, moderate }: Deps) {
       }
     },
 
-    /** 주변 격자별 공개 메모 수. 본문은 주지 않습니다. 본문은 사용자가 있는 격자에서만 열립니다. */
+    /**
+     * 주변 격자별 공개 메모 수. 본문은 주지 않습니다. 본문은 사용자가 있는 격자에서만 열립니다.
+     * 물음표 핀(운영자 질문)은 거리와 관계없이 모두 돌려줍니다. 답하기는 그 칸 안에서만 됩니다(accessible).
+     */
     async nearby(location: LocationInput): Promise<NearbyResponse> {
       const current = locateUser(location);
       const ids = cellsAround(current, PROVISIONAL.NEARBY_PIN_RADIUS_CELLS);
@@ -400,8 +403,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
           placeName: placeQuestions.placeName,
           body: placeQuestions.body,
         })
-        .from(placeQuestions)
-        .where(inArray(placeQuestions.gridId, ids));
+        .from(placeQuestions);
 
       return {
         currentGridId: current.gridId,
