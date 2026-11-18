@@ -1,5 +1,7 @@
 import { displayDate, type ArchiveItem, type ArchiveRegion } from '@echo/shared';
 
+import { dayLabel } from './dates';
+
 /**
  * 아카이브 화면의 계산 (피그마 「아카이브 - 내 메모 · 목록」, 「아카이브 - 스크랩」).
  * 화면과 떼어 두어 테스트합니다.
@@ -13,16 +15,9 @@ export type RegionSummary = {
   districts: DistrictSummary[];
 };
 
-/** '2026-11-08' → '11월 8일' */
-export function shortDate(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
-  if (!month || !day) return '';
-  return `${month}월 ${day}일`;
-}
-
-/** 내 메모 목록의 날짜 묶음 제목: 오늘이면 "오늘", 아니면 "11월 12일" */
+/** 내 메모 목록의 날짜 묶음 제목: "오늘", "어제", 그 밖에는 "11월 12일" */
 export function dayTitle(date: string, now: Date): string {
-  return date === displayDate(now) ? '오늘' : shortDate(date);
+  return dayLabel(date, now);
 }
 
 /** 스크랩 목록의 달 묶음 제목: 올해면 "11월", 아니면 "2025년 11월" */
@@ -53,10 +48,10 @@ export function remainingLabel(expiresAt: string, now: Date): string {
 }
 
 /** 카드 아래 한 줄 */
-export function footerLabel(item: ArchiveItem): string {
+export function footerLabel(item: ArchiveItem, now: Date): string {
   if (item.kind === 'scrap') {
     const who = item.mine ? '내 메모' : (item.authorNickname ?? '익명');
-    return `${who} · ${shortDate(item.date)}`;
+    return `${who} · ${dayLabel(item.date, now)}`;
   }
   if (item.status === 'review') return '공개 전 확인 중이에요';
   if (item.status === 'ended') return '나에게만 보여요';

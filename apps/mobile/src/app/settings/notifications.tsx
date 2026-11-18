@@ -20,9 +20,7 @@ export default function NotificationSettingsScreen() {
           disabled
         />
       </Card>
-      <Text style={settingsText.small}>
-        알림 설정을 바꾸는 기능은 준비 중이에요. 메모 검토 결과(보류·차단) 알림은 끌 수 없어요.
-      </Text>
+      <Text style={settingsText.small}>메모 검토 결과(보류·차단) 알림은 끌 수 없어요.</Text>
     </SettingsScreen>
   );
 }

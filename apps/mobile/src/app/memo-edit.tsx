@@ -55,6 +55,7 @@ export default function MemoEditScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <SettingsScreen
+        handle
         title="메모 수정"
         footer={
           <PrimaryButton

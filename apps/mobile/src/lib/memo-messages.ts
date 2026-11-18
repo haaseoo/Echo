@@ -15,6 +15,33 @@ export const CATEGORY_LABELS: Record<ModerationCategory, string> = {
   spam: '광고나 도배',
 };
 
+/** 게시 결과 - 차단 시트의 사유 카드 (피그마 「게시 결과 - 차단」). 제목은 신고 사유 이름과 같게 맞춥니다. */
+export const CATEGORY_DETAILS: Record<ModerationCategory, { title: string; detail: string }> = {
+  personal_info: {
+    title: '개인정보·위치 노출',
+    detail:
+      '특정인을 유추할 수 있는 이름, 연락처, 정확한 위치가 포함되어 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+  },
+  harassment: {
+    title: '특정인 괴롭힘',
+    detail:
+      '특정인을 향한 욕설이나 괴롭힘으로 보이는 표현이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+  },
+  hate_threat: {
+    title: '혐오·위협 표현',
+    detail: '누군가를 혐오하거나 위협하는 표현이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+  },
+  illegal: {
+    title: '불법행위 조장',
+    detail: '불법행위를 권하거나 돕는 내용이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+  },
+  spam: {
+    title: '도배·광고',
+    detail:
+      '광고나 같은 내용을 반복하는 글로 보여요. 이 장소에 남기고 싶은 이야기로 다시 작성해 주세요.',
+  },
+};
+
 /** 작성 화면의 글자 수 상태. 서버와 같은 방식(앞뒤 공백 제거, 코드 포인트)으로 셉니다. */
 export function bodyStatus(text: string) {
   const length = countCharacters(normalizeBody(text));

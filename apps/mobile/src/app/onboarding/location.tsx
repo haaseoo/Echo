@@ -9,8 +9,8 @@ import { Palette } from '@/constants/theme';
 /** 시작하기 - 위치 권한 안내. 시스템 팝업 전에 이유를 먼저 보여 줍니다. */
 export default function LocationPermissionScreen() {
   const router = useRouter();
-  // 위치 다음에는 알림 안내로 이어집니다.
-  const next = () => router.replace('/onboarding/notification');
+  // 시작하기는 여기서 끝납니다. 알림 권한은 첫 메모를 게시한 뒤에 묻습니다 (notification-ask).
+  const next = () => router.back();
   const allow = async () => {
     await Location.requestForegroundPermissionsAsync();
     next();

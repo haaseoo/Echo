@@ -6,10 +6,9 @@ import {
   type ReactionKind,
   type Reply,
 } from '@echo/shared';
-import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowUp, Bookmark, Ellipsis, X } from 'lucide-react-native';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -24,9 +23,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MapToast } from '@/components/map-toast';
 import { MemoMenu } from '@/components/memo-menu';
 import { ReactionButton } from '@/components/reaction-button';
+import { RemainBadge } from '@/components/remain-badge';
+import { SheetHandle } from '@/components/sheet-handle';
 import { Fonts, Palette } from '@/constants/theme';
+import { getFreshLocation } from '@/lib/fresh-location';
+import { dayLabel } from '@/lib/dates';
 import { api, ApiRequestError } from '@/lib/api';
 import { remainingLabel } from '@/lib/grid-overlay';
 import { memoEvents } from '@/lib/memo-events';
@@ -52,9 +56,7 @@ type State =
  */
 async function currentLocation(): Promise<LocationInput | undefined> {
   try {
-    const { coords } = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.High,
-    });
+    const coords = await getFreshLocation();
     if (!isAccuracyEnough(coords.accuracy)) return undefined;
     return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy! };
   } catch {
@@ -78,6 +80,14 @@ export default function MemoScreen() {
   const [replyTo, setReplyTo] = useState<Reply | null>(null);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<{ text: string; warning: boolean } | null>(null);
+  // 답장을 남긴 직후 안내 카드와 남은 시간 배지 강조 (피그마 「메모 상세 - 답장 보낸 직후 (v2)」)
+  const [replyToast, setReplyToast] = useState<string | null>(null);
+  const [extendedKey, setExtendedKey] = useState(0);
+  useEffect(() => {
+    if (!replyToast) return;
+    const timer = setTimeout(() => setReplyToast(null), REPLY_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [replyToast]);
   // 네트워크 오류 뒤 같은 내용을 다시 보낼 때 같은 키를 써서 답장이 두 번 생기지 않게 합니다.
   const pendingKey = useRef<{ key: string; signature: string } | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -252,6 +262,15 @@ export default function MemoScreen() {
       setText('');
       setReplyTo(null);
       if (result.status === 'published') {
+        const addedHours = Math.round(
+          (new Date(result.expiresAt).getTime() - new Date(memo.expiresAt).getTime()) / 3_600_000,
+        );
+        setReplyToast(
+          addedHours > 0
+            ? `메모가 ${addedHours}시간 더 머물러요.`
+            : '메모는 이미 가장 오래 머무는 중이에요.',
+        );
+        if (addedHours > 0) setExtendedKey((key) => key + 1);
         setState((s) => {
           if (s.phase !== 'ready') return s;
           // 아직 펼치지 않은 답장이 있으면 목록 끝이 아니므로 개수만 늘립니다.
@@ -263,7 +282,6 @@ export default function MemoScreen() {
             replyCount: s.replyCount + 1,
           };
         });
-        setNotice({ text: '답장을 남겼어요. 메모 공개 시간이 3시간 늘었어요.', warning: false });
       } else {
         setNotice({ text: '답장을 검토하고 있어요. 검토를 통과하면 공개돼요.', warning: false });
       }
@@ -325,15 +343,16 @@ export default function MemoScreen() {
             <View style={styles.info}>
               <Text style={styles.nickname}>{memo.nickname}</Text>
               <Text style={styles.caption}>
-                {[shortDate(memo.createdDate)]
+                {[dayLabel(memo.createdDate, new Date())]
                   .concat(memo.isMine ? ['내 메모'] : [])
                   .concat(memo.edited ? ['수정됨'] : [])
                   .join(' · ')}
               </Text>
               <View style={styles.flex} />
-              <View style={styles.remain}>
-                <Text style={styles.remainText}>{remainingLabel(memo.expiresAt, new Date())}</Text>
-              </View>
+              <RemainBadge
+                label={remainingLabel(memo.expiresAt, new Date())}
+                highlightKey={extendedKey}
+              />
             </View>
             {memo.question && (
               <Text style={styles.questionLine}>
@@ -390,8 +409,8 @@ export default function MemoScreen() {
                 <View style={styles.info}>
                   <Text style={styles.replyNickname}>{reply.nickname}</Text>
                   {reply.isAuthor && (
-                    <View style={styles.remain}>
-                      <Text style={styles.remainText}>작성자</Text>
+                    <View style={styles.authorBadge}>
+                      <Text style={styles.authorBadgeText}>작성자</Text>
                     </View>
                   )}
                   {reply.isMine && !reply.isAuthor && <Text style={styles.caption}>나</Text>}
@@ -403,7 +422,7 @@ export default function MemoScreen() {
                 )}
                 <Text style={styles.body}>{reply.body}</Text>
                 <View style={styles.info}>
-                  <Text style={styles.caption}>{shortDate(reply.createdDate)}</Text>
+                  <Text style={styles.caption}>{dayLabel(reply.createdDate, new Date())}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${reply.nickname}에게 답장`}
@@ -434,6 +453,11 @@ export default function MemoScreen() {
         </ScrollView>
 
         <View style={styles.composer}>
+          {replyToast && (
+            <View style={styles.toast} pointerEvents="none">
+              <MapToast icon="check" title="답장을 남겼어요" description={replyToast} />
+            </View>
+          )}
           {notice && (
             <Text style={[styles.caption, notice.warning && styles.warning]}>{notice.text}</Text>
           )}
@@ -499,34 +523,34 @@ export default function MemoScreen() {
 
 function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void }) {
   return (
-    <View style={styles.header}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="닫기"
-        onPress={onClose}
-        style={styles.circle}
-      >
-        <X size={22} color={Palette.text} strokeWidth={2} />
-      </Pressable>
-      {onMore && (
+    <>
+      <SheetHandle />
+      <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="메모 더보기"
-          onPress={onMore}
+          accessibilityLabel="닫기"
+          onPress={onClose}
           style={styles.circle}
         >
-          <Ellipsis size={22} color={Palette.text} strokeWidth={2} />
+          <X size={22} color={Palette.text} strokeWidth={2} />
         </Pressable>
-      )}
-    </View>
+        {onMore && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="메모 더보기"
+            onPress={onMore}
+            style={styles.circle}
+          >
+            <Ellipsis size={22} color={Palette.text} strokeWidth={2} />
+          </Pressable>
+        )}
+      </View>
+    </>
   );
 }
 
-/** '2026-11-13' → '11월 13일' */
-function shortDate(date: string) {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
+/** 답장을 남긴 뒤 안내 카드를 보여 주는 시간 */
+const REPLY_TOAST_MS = 3000;
 
 /** 답장 입력창(한 줄)과 보내기 버튼의 공통 높이. */
 const COMPOSER_HEIGHT = 48;
@@ -570,15 +594,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: Palette.textSecondary,
   },
-  remain: {
+  authorBadge: {
     backgroundColor: Palette.brandSoft,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  remainText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
-  questionLine: { fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.coralText },
-  memoBody: { fontFamily: Fonts.regular, fontSize: 20, lineHeight: 31, color: Palette.text },
+  authorBadgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
+  // 답장 입력줄 바로 위에 뜨는 안내 카드
+  toast: { position: 'absolute', left: 6, right: 6, bottom: '100%', marginBottom: 16 },
+  questionLine: { fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary },
+  memoBody: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
   body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22, color: Palette.text },
   reactions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   reactionOn: { backgroundColor: Palette.primary },

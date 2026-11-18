@@ -23,6 +23,9 @@ export const MAP_COLORS = {
   poi: '#6B6B6B',
 } as const;
 
+/** 멀어서 열 수 없는 메모 핀의 회색 바탕 (피그마 Pin/locked) */
+const MEMO_PIN_LOCKED = '#DCDCD8';
+
 /** 장소 이름은 중요도 순위(rank, 작을수록 중요)가 이 값 이하인 곳만 표시합니다. */
 const POI_MAX_RANK = 12;
 
@@ -234,36 +237,42 @@ export function buildMapLibreMapHtml(): string {
     background: ${Colors.brand};
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
-  /* 메모 핀: 흰 알약 + 말풍선 아이콘 + 개수. 내가 열 수 있는 칸은 주 버튼과 같은 짙은 회색 알약 */
+  /*
+   * 메모 핀 (피그마 Pin): 다른 칸(멀어서 못 여는 메모)은 회색 알약 + 회색 글자,
+   * 내가 있는 칸(열 수 있는 메모)은 에코 그린 알약 + 흰 테두리 + 흰 글자.
+   */
   .memo-pin {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 3px;
-    height: 26px;
-    padding: 0 9px 0 7px;
-    border-radius: 13px;
-    background: #fff;
-    color: #111;
-    font: 600 13px/26px -apple-system, sans-serif;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    gap: 4px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+    background: ${MEMO_PIN_LOCKED};
+    color: ${Palette.textSecondary};
+    font: 600 15px/26px -apple-system, sans-serif;
   }
-  .memo-pin svg { width: 14px; height: 14px; }
-  .memo-pin.open { background: ${Palette.primary}; color: #fff; }
-  /* 물음표 핀: 운영자 질문. 사용자 메모와 구분되게 코랄 원 + 물음표 */
+  .memo-pin svg { width: 16px; height: 16px; }
+  .memo-pin.open {
+    background: ${Colors.brand};
+    color: #fff;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  /* 물음표 핀: 운영자 질문. 사용자 메모와 구분되게 노랑 원 + 갈색 물음표 (피그마 Pin/question) */
   .question-pin {
     box-sizing: border-box;
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
     border: 2px solid #fff;
-    border-radius: 15px;
-    background: ${Palette.coral};
-    color: #fff;
-    font: 700 16px/26px -apple-system, sans-serif;
+    border-radius: 18px;
+    background: ${Palette.question};
+    color: ${Palette.questionText};
+    font: 600 18px/32px -apple-system, sans-serif;
     text-align: center;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   }
-  .question-pin.far { opacity: 0.55; }
   .memo-pin.pending { background: #fff; color: ${Colors.brand}; border: 1.5px dashed ${Colors.brand}; }
 </style>
 </head>
@@ -295,8 +304,49 @@ export function buildMapLibreMapHtml(): string {
 
     var dot = document.createElement('div');
     dot.className = 'my-location';
+    dot.style.zIndex = '3';
     var marker = new maplibregl.Marker({ element: dot });
     var current = null;
+    /*
+     * 메아리 링: 피그마 「Echo rings · Loop」. 내 칸 중심의 그린 이중 원
+     * (바깥 r47.5 · 1px · 22%, 안쪽 r31.25 · 1.5px · 45%)이 중심을 유지한 채
+     * 0.85× ↔ 1.15×, 투명도 0.72 ↔ 1.00으로 1.2초 ease-in-out 왕복합니다.
+     * HTML 마커 안에서 CSS로 움직이면 WKWebView가 멈춘 사본과 움직이는 사본을
+     * 겹쳐 그리므로, 지도(GL) circle 레이어로 그리고 매 프레임 크기만 바꿉니다.
+     */
+    var RING_OUTER = { r: 47.5, width: 1, opacity: 0.22 };
+    var RING_INNER = { r: 31.25, width: 1.5, opacity: 0.45 };
+    var RING_HALF_PERIOD = 1200;
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var ringsShown = false;
+    var ringsFrame = 0;
+    function ringPaint(id, ring, scale, opacity) {
+      // circle-radius는 선 안쪽까지의 반지름이므로 선 굵기의 절반을 뺍니다.
+      map.setPaintProperty(id, 'circle-radius', ring.r * scale - ring.width / 2);
+      map.setPaintProperty(id, 'circle-stroke-opacity', ring.opacity * opacity);
+    }
+    function drawRings(now) {
+      ringsFrame = 0;
+      if (!ringsShown) return;
+      var scale = 1;
+      var opacity = 1;
+      if (!reduceMotion) {
+        var t = (now % (RING_HALF_PERIOD * 2)) / RING_HALF_PERIOD;
+        var x = t <= 1 ? t : 2 - t;
+        var eased = 0.5 - 0.5 * Math.cos(Math.PI * x);
+        scale = 0.85 + 0.3 * eased;
+        opacity = 0.72 + 0.28 * eased;
+      }
+      ringPaint('echo-ring-outer', RING_OUTER, scale, opacity);
+      ringPaint('echo-ring-inner', RING_INNER, scale, opacity);
+      if (!reduceMotion && map.getZoom() >= ${GRID_MIN_ZOOM}) {
+        ringsFrame = requestAnimationFrame(drawRings);
+      }
+    }
+    function startRings() {
+      if (!ringsFrame) ringsFrame = requestAnimationFrame(drawRings);
+    }
+    map.on('zoomend', startRings);
     var pins = [];
     var questionPins = [];
     // 내 위치를 따라갑니다. 지도를 드래그하면 멈추고 recenter로 다시 시작합니다.
@@ -321,6 +371,20 @@ export function buildMapLibreMapHtml(): string {
       map.addLayer({
         id: 'grid-cell-line', type: 'line', source: 'grid-cell', minzoom: ${GRID_MIN_ZOOM},
         paint: { 'line-color': '${Colors.brand}', 'line-opacity': 0.8, 'line-width': 2 },
+      });
+      map.addSource('echo-rings', { type: 'geojson', data: EMPTY });
+      [['echo-ring-outer', RING_OUTER], ['echo-ring-inner', RING_INNER]].forEach(function (item) {
+        map.addLayer({
+          id: item[0], type: 'circle', source: 'echo-rings', minzoom: ${GRID_MIN_ZOOM},
+          paint: {
+            'circle-radius': item[1].r - item[1].width / 2,
+            'circle-opacity': 0,
+            'circle-stroke-width': item[1].width,
+            'circle-stroke-color': '${Colors.brand}',
+            'circle-stroke-opacity': item[1].opacity,
+            'circle-pitch-alignment': 'map',
+          },
+        });
       });
 
       window.echoMap = {
@@ -355,6 +419,7 @@ export function buildMapLibreMapHtml(): string {
               });
             }
             content.className = item[4] ? 'memo-pin pending' : item[3] ? 'memo-pin open' : 'memo-pin';
+            content.style.zIndex = '2';
             if (item[4]) {
               content.textContent = '게시 중';
             } else {
@@ -369,7 +434,9 @@ export function buildMapLibreMapHtml(): string {
           questionPins.forEach(function (pin) { pin.remove(); });
           questionPins = items.map(function (item) {
             var content = document.createElement('div');
-            content.className = item[2] ? 'question-pin' : 'question-pin far';
+            // 물음표 핀은 멀리 있어도 같은 노랑으로 보입니다 (답하기만 그 칸 안에서).
+            content.className = 'question-pin';
+            content.style.zIndex = '2';
             content.textContent = '?';
             content.addEventListener('click', function () { post('question', { index: item[3] }); });
             return new maplibregl.Marker({ element: content, offset: [18, 14] })
@@ -401,6 +468,20 @@ export function buildMapLibreMapHtml(): string {
           }
           map.getSource('grid-lines').setData(lines);
           map.getSource('grid-cell').setData(cell);
+          // 내 칸 중심(네 꼭짓점의 평균)에 메아리 링을 둡니다.
+          if (grid && grid.cell.length === 4) {
+            var lat = 0, lng = 0;
+            grid.cell.forEach(function (corner) { lat += corner[0] / 4; lng += corner[1] / 4; });
+            map.getSource('echo-rings').setData({
+              type: 'FeatureCollection',
+              features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } }],
+            });
+            ringsShown = true;
+            startRings();
+          } else if (ringsShown) {
+            map.getSource('echo-rings').setData(EMPTY);
+            ringsShown = false;
+          }
         },
       };
       post('ready');

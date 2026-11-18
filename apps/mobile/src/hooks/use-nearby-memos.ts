@@ -15,6 +15,8 @@ import { shouldRefetchNearby } from '@/lib/nearby';
 export function useNearbyMemos(location: DeviceLocation | null, session: Session | null) {
   const [cells, setCells] = useState<NearbyResponse['cells']>([]);
   const [questions, setQuestions] = useState<NearbyResponse['questions']>([]);
+  // 주변 조회가 한 번이라도 끝났는지. "주변에 메모 없음" 안내를 조회 전에 띄우지 않기 위해 씁니다.
+  const [loaded, setLoaded] = useState(false);
   const lastFetchedAt = useRef<DeviceLocation | null>(null);
   const latest = useRef(location);
 
@@ -30,6 +32,7 @@ export function useNearbyMemos(location: DeviceLocation | null, session: Session
       });
       setCells(result.cells);
       setQuestions(result.questions);
+      setLoaded(true);
     } catch {
       // 핀을 못 불러와도 지도는 그대로 씁니다. 다음 이동 때 다시 시도합니다.
       lastFetchedAt.current = null;
@@ -41,6 +44,7 @@ export function useNearbyMemos(location: DeviceLocation | null, session: Session
     if (!session) {
       setCells([]);
       setQuestions([]);
+      setLoaded(false);
       lastFetchedAt.current = null;
       return;
     }
@@ -49,5 +53,5 @@ export function useNearbyMemos(location: DeviceLocation | null, session: Session
 
   useEffect(() => memoEvents.onPublished(() => void load(latest.current, true)), [load]);
 
-  return { cells, questions };
+  return { cells, questions, loaded };
 }

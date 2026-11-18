@@ -31,8 +31,9 @@ export function PermissionIntro({
         </View>
       </View>
       <View style={styles.actions}>
-        <TextButton label="나중에 할게요" onPress={onLater} />
+        {/* 주요 버튼 위, '나중에 할게요'는 그 아래 (2026-11-16 요청) */}
         <PrimaryButton label={actionLabel} onPress={onAction} />
+        <TextButton label="나중에 할게요" onPress={onLater} />
       </View>
     </SafeAreaView>
   );

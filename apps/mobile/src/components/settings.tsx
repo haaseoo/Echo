@@ -4,23 +4,28 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SheetHandle } from '@/components/sheet-handle';
 import { Fonts, Palette } from '@/constants/theme';
 
-/** 설정 화면 틀: 밝은 회색 바탕, 뒤로 버튼 + 제목, 스크롤되는 내용, 아래 고정 영역(선택) */
+/** 설정 화면 틀: 밝은 회색 바탕, 뒤로 버튼 아래 큰 제목 (피그마 마이페이지 상세), 스크롤되는 내용, 아래 고정 영역(선택) */
 export function SettingsScreen({
   title,
   back = true,
+  handle = false,
   children,
   footer,
 }: {
   title: string;
   back?: boolean;
+  /** 아래로 밀어 닫는 시트(모달)로 띄울 때 맨 위 손잡이 */
+  handle?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   const router = useRouter();
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+      {handle && <SheetHandle />}
       <View style={[styles.header, !back && styles.largeHeader]}>
         {back && (
           <Pressable
@@ -119,10 +124,16 @@ export function SwitchRow({
 }
 
 /** 체크 표시가 붙은 안내 문장 */
-export function CheckLine({ children }: { children: string }) {
+export function CheckLine({
+  children,
+  color = Palette.textBrand,
+}: {
+  children: string;
+  color?: string;
+}) {
   return (
     <View style={styles.checkLine}>
-      <Check size={18} color={Palette.textBrand} strokeWidth={2.5} />
+      <Check size={18} color={color} strokeWidth={2.5} />
       <Text style={styles.checkText}>{children}</Text>
     </View>
   );
@@ -187,13 +198,13 @@ export const settingsText = StyleSheet.create({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
+  // 뒤로 버튼 → 그 아래 제목 → 내용 (피그마 「계정 정보」「알림 설정」 등: 사이 간격 20)
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    alignItems: 'flex-start',
+    gap: 20,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 14,
+    paddingBottom: 20,
   },
   /** 탭 화면의 큰 제목(마이페이지)은 첫 카드와 조금 더 띄웁니다. */
   largeHeader: { paddingBottom: 26 },
@@ -205,7 +216,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 26, color: Palette.text },
+  title: { fontFamily: Fonts.semiBold, fontSize: 26, letterSpacing: -0.52, color: Palette.text },
   largeTitle: { fontFamily: Fonts.semiBold, fontSize: 24, color: Palette.text },
   content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },

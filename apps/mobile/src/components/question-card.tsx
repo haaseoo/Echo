@@ -6,7 +6,7 @@ import { Fonts, Palette } from '@/constants/theme';
 
 /**
  * 지도 아래에 뜨는 "이 장소의 질문" 카드 (피그마 「지도 (물음표 핀)」).
- * 운영자가 쓴 질문이라 사용자 메모와 구분되게 코랄 물음표와 '이 장소의 질문' 라벨을 붙입니다.
+ * 운영자가 쓴 질문이라 사용자 메모와 구분되게 노랑 물음표와 '이 장소의 질문' 라벨을 붙입니다.
  */
 export function QuestionCard({
   question,
@@ -24,7 +24,7 @@ export function QuestionCard({
       </View>
       <View style={styles.text}>
         <Text style={styles.label} numberOfLines={1}>
-          <Text style={styles.labelBrand}>이 장소의 질문</Text> {question.placeName}
+          이 장소의 질문 {question.placeName}
         </Text>
         <Text style={styles.body} numberOfLines={2}>
           {question.body}
@@ -55,35 +55,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: Palette.surface,
-    borderRadius: 24,
-    paddingVertical: 14,
-    paddingLeft: 14,
-    paddingRight: 14,
-    elevation: 4,
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    borderRadius: 22,
+    padding: 14,
   },
   mark: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Palette.coral,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Palette.question,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markText: { fontFamily: Fonts.semiBold, fontSize: 17, color: '#FFFFFF' },
+  markText: { fontFamily: Fonts.semiBold, fontSize: 20, color: Palette.questionText },
   text: { flex: 1, gap: 2 },
-  label: { fontFamily: Fonts.regular, fontSize: 12, color: Palette.textSecondary },
-  labelBrand: { fontFamily: Fonts.semiBold, color: Palette.coralText },
-  body: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.text },
+  label: { fontFamily: Fonts.semiBold, fontSize: 12, lineHeight: 14, color: Palette.textSecondary },
+  body: { fontFamily: Fonts.semiBold, fontSize: 16, lineHeight: 22, color: Palette.text },
   hint: { fontFamily: Fonts.regular, fontSize: 12, color: Palette.textSecondary },
   answer: {
     backgroundColor: Palette.primary,
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    minWidth: 72,
+    height: 36,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   answerLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
 });

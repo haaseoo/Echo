@@ -7,7 +7,6 @@ import {
   groupBy,
   monthTitle,
   remainingLabel,
-  shortDate,
   summarizeRegions,
 } from './archive';
 
@@ -33,13 +32,9 @@ const item = (overrides: Partial<ArchiveItem>): ArchiveItem => ({
 const NOW = new Date('2026-11-14T06:00:00.000Z');
 
 describe('아카이브 화면 계산', () => {
-  it('날짜를 짧게 쓴다', () => {
-    expect(shortDate('2026-11-08')).toBe('11월 8일');
-    expect(shortDate('bad')).toBe('');
-  });
-
-  it('오늘 날짜는 "오늘", 나머지는 "11월 12일"로 묶는다', () => {
+  it('오늘은 "오늘", 어제는 "어제", 나머지는 "11월 12일"로 묶는다', () => {
     expect(dayTitle('2026-11-14', NOW)).toBe('오늘');
+    expect(dayTitle('2026-11-13', NOW)).toBe('어제');
     expect(dayTitle('2026-11-12', NOW)).toBe('11월 12일');
   });
 
@@ -63,21 +58,28 @@ describe('아카이브 화면 계산', () => {
   });
 
   it('카드 아래 줄: 상태와 종류에 맞는 문구', () => {
-    expect(footerLabel(item({ status: 'live', replyCount: 2, reactionCount: 5 }))).toBe(
+    expect(footerLabel(item({ status: 'live', replyCount: 2, reactionCount: 5 }), NOW)).toBe(
       '답장 2 · 반응 5',
     );
     expect(
-      footerLabel(item({ status: 'live', replyCount: 1, reactionCount: 0, editInReview: true })),
+      footerLabel(
+        item({ status: 'live', replyCount: 1, reactionCount: 0, editInReview: true }),
+        NOW,
+      ),
     ).toBe('고친 내용 확인 중 · 답장 1 · 반응 0');
-    expect(footerLabel(item({ status: 'review' }))).toBe('공개 전 확인 중이에요');
-    expect(footerLabel(item({ status: 'ended' }))).toBe('나에게만 보여요');
+    expect(footerLabel(item({ status: 'review' }), NOW)).toBe('공개 전 확인 중이에요');
+    expect(footerLabel(item({ status: 'ended' }), NOW)).toBe('나에게만 보여요');
     expect(
       footerLabel(
         item({ kind: 'scrap', mine: false, authorNickname: '조용한 고래', date: '2026-11-10' }),
+        NOW,
       ),
     ).toBe('조용한 고래 · 11월 10일');
-    expect(footerLabel(item({ kind: 'scrap', mine: true, date: '2026-11-12' }))).toBe(
+    expect(footerLabel(item({ kind: 'scrap', mine: true, date: '2026-11-12' }), NOW)).toBe(
       '내 메모 · 11월 12일',
+    );
+    expect(footerLabel(item({ kind: 'scrap', mine: true, date: '2026-11-14' }), NOW)).toBe(
+      '내 메모 · 오늘',
     );
   });
 

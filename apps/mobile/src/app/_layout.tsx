@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import pretendardRegular from '@/assets/fonts/Pretendard-Regular.otf';
 import pretendardSemiBold from '@/assets/fonts/Pretendard-SemiBold.otf';
-import { Fonts } from '@/constants/theme';
+import { Fonts, Palette } from '@/constants/theme';
 
 // 하단 탭 묶음을 기본으로 열고, 메모 작성, 장소의 메모 목록, 메모 상세는 탭이 아닌 모달로 띄웁니다.
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -28,7 +28,28 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="cell" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="submission-result" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="notification-ask"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 38,
+            }}
+          />
+          {/* 이 칸의 메모: 화면 절반을 가리는 시트, 끌어 올리면 크게 (피그마 「이 칸의 메모 (v2)」) */}
+          <Stack.Screen
+            name="cell"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.5, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 38,
+              sheetExpandsWhenScrolledToEdge: true,
+              contentStyle: { backgroundColor: Palette.background },
+            }}
+          />
           <Stack.Screen name="memo" options={{ presentation: 'modal' }} />
           <Stack.Screen name="memo-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen

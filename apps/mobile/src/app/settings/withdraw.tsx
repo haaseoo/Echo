@@ -18,6 +18,8 @@ export default function WithdrawScreen() {
   const router = useRouter();
   const [agreed, setAgreed] = useState(false);
   const [sending, setSending] = useState(false);
+  // 피그마 「회원 탈퇴 - 체크 전/후」: 확인 전에는 회색 체크, 확인하면 빨간 체크·상자·버튼
+  const checkColor = agreed ? Palette.danger : Palette.textSecondary;
 
   const withdraw = () =>
     Alert.alert('정말 탈퇴할까요?', '30일 안에 다시 로그인하면 되살릴 수 있어요.', [
@@ -53,12 +55,12 @@ export default function WithdrawScreen() {
     >
       <Text style={settingsText.big}>탈퇴하기 전에 확인해 주세요</Text>
       <Card padded>
-        <CheckLine>탈퇴하면 바로 로그아웃되고 모든 기기에서 다시 로그인해야 해요.</CheckLine>
-        <CheckLine>
+        <CheckLine color={checkColor}>탈퇴하면 모든 기기에서 바로 로그아웃 돼요.</CheckLine>
+        <CheckLine color={checkColor}>
           공개 중인 메모는 공개 시간이 끝날 때까지 남고, 닉네임은 “탈퇴한 사용자”로 보여요.
         </CheckLine>
-        <CheckLine>아카이브(내 메모·스크랩)는 바로 지워져요.</CheckLine>
-        <CheckLine>
+        <CheckLine color={checkColor}>아카이브(내 메모·스크랩)는 바로 지워져요.</CheckLine>
+        <CheckLine color={checkColor}>
           30일 안에 같은 계정으로 로그인하면 계정을 되살릴 수 있어요. 30일이 지나면 모두 지워져요.
         </CheckLine>
       </Card>
@@ -89,6 +91,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxOn: { backgroundColor: Palette.green, borderColor: Palette.green },
+  boxOn: { backgroundColor: Palette.danger, borderColor: Palette.danger },
   agreeText: { fontFamily: Fonts.regular, fontSize: 16, color: Palette.text },
 });

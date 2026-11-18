@@ -1,8 +1,8 @@
-import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,18 +16,26 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/settings';
+import { SheetHandle } from '@/components/sheet-handle';
 import { Fonts, Palette } from '@/constants/theme';
 import { useCurrentLocation } from '@/hooks/use-current-location';
 import { useSession } from '@/hooks/use-session';
 import { useSubmission } from '@/hooks/use-submission';
+import { getFreshLocation } from '@/lib/fresh-location';
 import { submissions } from '@/lib/api';
 import { bodyStatus, isAccuracyEnough, writeErrorMessage } from '@/lib/memo-messages';
+
+/** 게시 결과를 시트에서 기다리는 최대 시간. 넘으면 시트를 닫고 지도에서 안내합니다 (피그마 「게시 흐름 (v2)」). */
+const POSTING_WAIT_MS = 5000;
 
 /**
  * 메모 작성 (지도 위 버튼으로 여는 모달).
  *
- * 게시를 누르면 기기 위치만 새로 확인하고 바로 닫습니다. 검토와 게시는 이어서 진행되며,
- * 지도에 "게시 중" 핀과 결과 안내가 표시됩니다. 다른 사람에게는 검토를 통과한 뒤에만 보입니다.
+ * 게시를 누르면 기기 위치를 새로 확인하고 "게시하는 중"으로 결과를 기다립니다 (다시 누를 수 없음).
+ * - 공개: 시트를 닫고 지도에서 토스트로 알립니다.
+ * - 보류·차단: 결과 시트(submission-result)로 바꿉니다.
+ * - 5초가 넘거나 시트를 닫으면: 지도에서 이어서 기다리고 결과를 안내합니다.
+ * 다른 사람에게는 검토를 통과한 뒤에만 보입니다.
  * 위치는 요청 본문으로만 보내고 화면에 좌표를 표시하지 않습니다. 사진 첨부는 S3 설정 후 추가합니다.
  */
 export default function ComposeScreen() {
@@ -46,11 +54,51 @@ export default function ComposeScreen() {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 이 시트에서 게시를 시작했는지. 결과가 나오면 시트를 닫거나 결과 시트로 바꿉니다.
+  const [posting, setPosting] = useState(false);
+  const postingRef = useRef(false);
+  postingRef.current = posting;
+  // 이 시트에서 결과(공개·보류·차단)를 받았는지. 받았으면 시트가 닫혀도 지도에서 다시 안내하지 않습니다.
+  const resultShown = useRef(false);
+
   const body = bodyStatus(text);
   const sending = submission?.status === 'sending';
+  const busy = checking || posting;
   const locationReady = locationStatus === 'granted' && isAccuracyEnough(location?.accuracy);
   const canSubmit =
-    Boolean(session) && body.canSubmit && locationStatus === 'granted' && !checking && !sending;
+    Boolean(session) && body.canSubmit && locationStatus === 'granted' && !busy && !sending;
+
+  const status = submission?.status;
+  useEffect(() => {
+    if (!posting) return;
+    if (status === 'published' || status === 'held' || status === 'blocked') {
+      resultShown.current = true;
+      if (status === 'published') router.back();
+      else router.replace('/submission-result');
+    } else if (status === 'failed' && submission?.status === 'failed') {
+      // 시트에 남아 안내하고 다시 게시할 수 있게 합니다.
+      setPosting(false);
+      setError(submission.message);
+    }
+  }, [posting, status, submission, router]);
+
+  // 오래 걸리면 시트를 닫고 지도에서 기다립니다.
+  useEffect(() => {
+    if (!posting) return;
+    const timer = setTimeout(() => {
+      submissions.toBackground();
+      router.back();
+    }, POSTING_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [posting, router]);
+
+  // 게시 중에 시트를 닫아도 결과는 지도에서 안내합니다.
+  useEffect(
+    () => () => {
+      if (postingRef.current && !resultShown.current) submissions.toBackground();
+    },
+    [],
+  );
 
   const onChangeText = (value: string) => {
     setText(value);
@@ -62,23 +110,30 @@ export default function ComposeScreen() {
     setChecking(true);
     setError(null);
     try {
-      // 요청 시점의 위치를 새로 받습니다. 정확도가 부족하면 화면을 닫지 않고 안내합니다.
-      const { coords } = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+      // 요청 시점의 위치(최근 15초 안이면 그대로)를 씁니다. 정확도가 부족하면 화면을 닫지 않고 안내합니다.
+      const coords = await getFreshLocation();
       if (!isAccuracyEnough(coords.accuracy)) {
         setError(writeErrorMessage({ code: 'LOCATION_ACCURACY_LOW', message: '' }));
         return;
       }
-      const started = submissions.submit(
-        { body: text, scrapAllowed, questionId },
-        { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy! },
-      );
+      // 연결 오류로 실패한 같은 내용은 같은 요청으로 다시 보내 중복 게시를 막습니다.
+      const retried =
+        submission?.status === 'failed' &&
+        submission.retryable &&
+        submission.draft.body === text &&
+        submission.draft.scrapAllowed === scrapAllowed &&
+        submissions.retry();
+      const started =
+        retried ||
+        submissions.submit(
+          { body: text, scrapAllowed, questionId },
+          { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy! },
+        );
       if (!started) {
         setError('이전 메모를 게시하고 있어요. 끝난 뒤에 다시 시도해 주세요.');
         return;
       }
-      router.back();
+      setPosting(true);
     } catch {
       setError('위치를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
@@ -88,6 +143,7 @@ export default function ComposeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <SheetHandle />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -103,7 +159,12 @@ export default function ComposeScreen() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          // 게시하는 중에는 내용을 고칠 수 없습니다.
+          pointerEvents={posting ? 'none' : 'auto'}
+        >
           {questionId && params.question ? (
             <>
               <View style={styles.questionLabel}>
@@ -145,7 +206,7 @@ export default function ComposeScreen() {
             </View>
           )}
 
-          <View style={styles.card}>
+          <View style={[styles.card, posting && styles.dimmed]}>
             <TextInput
               value={text}
               onChangeText={onChangeText}
@@ -153,7 +214,7 @@ export default function ComposeScreen() {
               placeholderTextColor={Palette.textSecondary}
               multiline
               autoFocus
-              editable={!checking}
+              editable={!busy}
               style={styles.input}
               accessibilityLabel="메모 내용"
             />
@@ -165,7 +226,7 @@ export default function ComposeScreen() {
             </Text>
           </View>
 
-          <View style={[styles.card, styles.toggleRow]}>
+          <View style={[styles.card, styles.toggleRow, posting && styles.dimmed]}>
             <View style={styles.toggleText}>
               <Text style={styles.toggleTitle}>스크랩 허용</Text>
               <Text style={styles.small}>다른 사람이 자기 아카이브에 보관할 수 있어요</Text>
@@ -173,14 +234,14 @@ export default function ComposeScreen() {
             <Switch
               value={scrapAllowed}
               onValueChange={setScrapAllowed}
-              disabled={checking}
+              disabled={busy}
               trackColor={{ true: Palette.green }}
               accessibilityLabel="스크랩 허용"
             />
           </View>
 
           {error && <Text style={[styles.small, styles.warning]}>{error}</Text>}
-          {sending && (
+          {sending && !posting && (
             <Text style={styles.small}>
               이전 메모를 게시하고 있어요. 끝나면 새 메모를 남길 수 있어요.
             </Text>
@@ -191,11 +252,23 @@ export default function ComposeScreen() {
           <Text style={styles.footnote}>
             자동 검토를 거쳐 공개되고,{'\n'}공개되면 24시간 동안 이 근처에서 볼 수 있어요.
           </Text>
-          <PrimaryButton
-            label={checking ? '위치 확인 중…' : '게시하기'}
-            onPress={() => void submit()}
-            disabled={!canSubmit}
-          />
+          {posting ? (
+            <View
+              style={styles.posting}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: true, busy: true }}
+              accessibilityLabel="게시하는 중"
+            >
+              <ActivityIndicator size="small" color={Palette.textOnPrimary} />
+              <Text style={styles.postingLabel}>게시하는 중</Text>
+            </View>
+          ) : (
+            <PrimaryButton
+              label={checking ? '위치 확인 중…' : '게시하기'}
+              onPress={() => void submit()}
+              disabled={!canSubmit}
+            />
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -226,15 +299,15 @@ const styles = StyleSheet.create({
   title: { fontFamily: Fonts.semiBold, fontSize: 26, lineHeight: 34, color: Palette.text },
   questionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   questionMark: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: Palette.coral,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Palette.question,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  questionMarkText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textOnPrimary },
-  questionLabelText: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.coralText },
+  questionMarkText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.questionText },
+  questionLabelText: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textSecondary },
   chip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -252,8 +325,8 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 150,
     fontFamily: Fonts.regular,
-    fontSize: 17,
-    lineHeight: 27,
+    fontSize: 16,
+    lineHeight: 24,
     color: Palette.text,
     textAlignVertical: 'top',
     padding: 0,
@@ -278,6 +351,18 @@ const styles = StyleSheet.create({
   },
   smallButtonLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
   footer: { paddingHorizontal: 20, paddingBottom: 8, gap: 14 },
+  dimmed: { opacity: 0.6 },
+  // 피그마 「메모 작성 - 게시하는 중 (v2)」: 회색 알약 + 로딩
+  posting: {
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: Palette.textSecondary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  postingLabel: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.textOnPrimary },
   footnote: {
     fontFamily: Fonts.regular,
     fontSize: 13,

@@ -1,6 +1,13 @@
 import type { ArchiveItem, ArchiveKind } from '@echo/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Bookmark, MapPin } from 'lucide-react-native';
+import {
+  Bookmark,
+  List,
+  Map as MapIcon,
+  MapPin,
+  Pencil,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,16 +30,16 @@ import {
   groupBy,
   monthTitle,
   remainingLabel,
-  shortDate,
   summarizeRegions,
   type RegionSummary,
 } from '@/lib/archive';
+import { dayLabel } from '@/lib/dates';
 import { REGIONS, type RegionId } from '@/lib/korea-map';
 
 const SECONDARY = Palette.textSecondary;
 const DIVIDER = Palette.divider;
-/** 이 화면들이 쓰는 회색 바탕 (피그마 아카이브 시안) */
-const BACKGROUND = '#F2F2F2';
+/** 전국 지도 화면의 바탕 (피그마 「전국 지도 모양 1 - 점 지도」) */
+const MAP_BACKGROUND = Palette.subtle;
 /** 탭 바가 화면 위에 떠 있으므로 목록 끝을 그 위로 올립니다. */
 const TAB_BAR_SPACE = 120;
 /** 지도는 내 메모 전체를 셉니다. 너무 많으면 여기까지만 받습니다. */
@@ -73,10 +80,11 @@ export default function ArchiveScreen() {
     () => Object.fromEntries(regions.map((item) => [item.region, item.count])),
     [regions],
   );
+  // 처음에는 전체 요약을 보여 주고, 지역을 누르면 그 지역을 자세히 봅니다 (피그마 「지도 (전국)」→「지역 선택」).
   const [picked, setPicked] = useState<RegionId | null>(null);
-  const busiest = [...regions].sort((a, b) => b.count - a.count)[0]?.region ?? null;
-  const selected = picked && counts[picked] ? picked : busiest;
+  const selected = picked && counts[picked] ? picked : null;
   const summary = regions.find((item) => item.region === selected) ?? null;
+  const goToMap = () => router.navigate('/');
 
   const openMemo = (item: ArchiveItem) => {
     if (item.memoId) router.push({ pathname: '/memo', params: { id: item.memoId } });
@@ -89,14 +97,13 @@ export default function ArchiveScreen() {
           아카이브
         </Text>
         {kind === 'own' && (
-          <Segmented
+          <IconToggle
             options={[
-              { value: 'map', label: '지도' },
-              { value: 'list', label: '목록' },
+              { value: 'map', label: '지도로 보기', icon: MapIcon },
+              { value: 'list', label: '목록으로 보기', icon: List },
             ]}
             value={view}
             onChange={setView}
-            small
           />
         )}
       </View>
@@ -108,13 +115,18 @@ export default function ArchiveScreen() {
         value={kind}
         onChange={setKind}
       />
-      {!showMap && <Text style={styles.description}>{DESCRIPTIONS[kind]}</Text>}
     </View>
   );
+  // 목록에서는 설명 문구만 목록과 함께 스크롤되고, 제목·전환 버튼은 위에 고정됩니다.
+  const listIntro =
+    current.items.length > 0 ? (
+      <Text style={[styles.description, styles.listIntro]}>{DESCRIPTIONS[kind]}</Text>
+    ) : undefined;
 
-  if (showMap) {
+  const ownEmpty = kind === 'own' && own.state === 'ready' && own.items.length === 0;
+  if (showMap && !ownEmpty) {
     return (
-      <View style={styles.container}>
+      <View style={styles.mapContainer}>
         <NationalMap counts={counts} selected={selected} onSelect={setPicked} />
         <SafeAreaView edges={['top']} pointerEvents="box-none">
           {header}
@@ -123,6 +135,8 @@ export default function ArchiveScreen() {
           <View style={styles.regionCard}>
             {summary ? (
               <RegionCard summary={summary} />
+            ) : regions.length > 0 ? (
+              <AllRegionsCard regions={regions} />
             ) : (
               <Text style={styles.hint}>
                 {own.state === 'loading'
@@ -145,25 +159,27 @@ export default function ArchiveScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
+      {/* 아카이브 제목, 보기 전환, 내 메모/스크랩 전환은 스크롤해도 위에 고정 */}
+      <View style={styles.fixedHeader}>{header}</View>
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={header}
+        ListHeaderComponent={listIntro}
         renderSectionHeader={({ section }) => (
           <Text style={styles.sectionTitle}>{section.title}</Text>
         )}
         renderItem={({ item }) => <ArchiveCard item={item} now={now} onPress={openMemo} />}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {current.state === 'loading'
-              ? '불러오는 중…'
-              : current.state === 'error'
-                ? '불러오지 못했어요. 다시 들어와 주세요.'
-                : kind === 'own'
-                  ? '아직 남긴 메모가 없어요.'
-                  : '아직 스크랩한 메모가 없어요.'}
-          </Text>
+          current.state === 'ready' ? (
+            <EmptyState kind={kind} onPress={goToMap} />
+          ) : (
+            <Text style={styles.empty}>
+              {current.state === 'loading'
+                ? '불러오는 중…'
+                : '불러오지 못했어요. 다시 들어와 주세요.'}
+            </Text>
+          )
         }
         ListFooterComponent={
           current.loadingMore ? (
@@ -262,13 +278,15 @@ function ArchiveCard({
             <Text style={styles.chipText}>공개 중 · {remainingLabel(item.expiresAt, now)}</Text>
           </View>
         ) : (
-          <Text style={styles.statusText}>
-            {item.status === 'review' ? '검토 중' : '공개 종료'}
-          </Text>
+          <View style={[styles.chip, styles.chipMuted]}>
+            <Text style={[styles.chipText, styles.chipTextMuted]}>
+              {item.status === 'review' ? '검토 중' : '공개 종료'}
+            </Text>
+          </View>
         )}
       </View>
       <Text style={styles.body}>{item.body}</Text>
-      <Text style={styles.meta}>{footerLabel(item)}</Text>
+      <Text style={styles.meta}>{footerLabel(item, now)}</Text>
     </Pressable>
   );
 }
@@ -291,12 +309,97 @@ function RegionCard({ summary }: { summary: RegionSummary }) {
         >
           <Text style={styles.districtName}>{district.name}</Text>
           <Text style={styles.meta}>
-            메모 {district.count} · {shortDate(district.lastAt)}
+            메모 {district.count} · {dayLabel(district.lastAt, new Date())}
           </Text>
         </View>
       ))}
-      <Text style={styles.hint}>다른 지역을 누르면 바꿔 볼 수 있어요</Text>
+      <Text style={styles.hint}>지역을 누르면 더 가까이 보여요</Text>
     </>
+  );
+}
+
+/** 지역을 고르기 전: 전체 메모 수와 지역별 메모 수 (피그마 「아카이브 - 내 메모 · 지도 (전국)」) */
+function AllRegionsCard({ regions }: { regions: RegionSummary[] }) {
+  const sorted = [...regions].sort((a, b) => b.count - a.count);
+  const total = sorted.reduce((sum, item) => sum + item.count, 0);
+  return (
+    <>
+      <View style={styles.cardTop}>
+        <View style={styles.place}>
+          <MapPin size={16} color={SECONDARY} strokeWidth={2} />
+          <Text style={styles.placeText}>전체</Text>
+        </View>
+        <Text style={styles.meta}>메모 {total}</Text>
+      </View>
+      {sorted.slice(0, 4).map((item) => (
+        <View key={item.region} style={[styles.district, styles.districtDivider]}>
+          <Text style={styles.districtName}>
+            {REGIONS.find((region) => region.id === item.region)?.name}
+          </Text>
+          <Text style={styles.meta}>메모 {item.count}</Text>
+        </View>
+      ))}
+      <Text style={styles.hint}>지역을 누르면 더 가까이 보여요</Text>
+    </>
+  );
+}
+
+/** 아카이브 빈 화면 (피그마 「아카이브 - 내 메모 · 빈 화면」「아카이브 - 스크랩 · 빈 화면」) */
+function EmptyState({ kind, onPress }: { kind: ArchiveKind; onPress: () => void }) {
+  const own = kind === 'own';
+  const Icon = own ? Pencil : Bookmark;
+  return (
+    <View style={styles.emptyState}>
+      <View style={styles.emptyIcon}>
+        <Icon size={26} color={SECONDARY} strokeWidth={2} />
+      </View>
+      <Text style={styles.emptyTitle}>
+        {own ? '아직 남긴 메모가 없어요' : '스크랩한 메모가 없어요'}
+      </Text>
+      <Text style={styles.emptyText}>
+        {own
+          ? '지금 있는 곳에서 첫 메모를 남겨 보세요.\n공개가 끝나도 아카이브에는 계속 남아요.'
+          : '마음에 드는 메모를 북마크 하면 여기에 모여요.'}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={onPress} style={styles.emptyButton}>
+        <Text style={styles.emptyButtonLabel}>{own ? '메모 남기러 가기' : '스크랩 하러 가기'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** 보기 전환 (아이콘): 흰 알약 안에 아이콘 두 칸, 선택된 칸은 짙은 회색 (피그마 「보기 전환 (아이콘)」) */
+function IconToggle<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string; icon: LucideIcon }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.iconToggle}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.value)}
+            style={[styles.iconSegment, active && { backgroundColor: Palette.primary }]}
+          >
+            <option.icon
+              size={18}
+              color={active ? Palette.textOnPrimary : SECONDARY}
+              strokeWidth={2}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -304,20 +407,13 @@ type SegmentedProps<T extends string> = {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  small?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-/** 전환 버튼: 흰 알약 안에 두 칸, 선택된 칸은 그린 배경 + 그린 글자 (디자인 규칙 컴포넌트) */
-function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  small,
-  style,
-}: SegmentedProps<T>) {
+/** 전환 버튼: 흰 알약 안에 두 칸, 선택된 칸은 연한 회색 바탕 + 검정 글자 (피그마 「전환」) */
+function Segmented<T extends string>({ options, value, onChange, style }: SegmentedProps<T>) {
   return (
-    <View style={[styles.segmented, { height: small ? 36 : 44 }, style]}>
+    <View style={[styles.segmented, style]}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -326,16 +422,12 @@ function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[
-              styles.segment,
-              small ? styles.segmentSmall : styles.segmentLarge,
-              active && { backgroundColor: Palette.brandSoft },
-            ]}
+            style={[styles.segment, active && { backgroundColor: Palette.subtle }]}
           >
             <Text
               style={[
                 styles.segmentLabel,
-                { color: active ? Palette.textBrand : SECONDARY, fontSize: small ? 14 : 15 },
+                { color: active ? Palette.text : SECONDARY },
                 active && { fontFamily: Fonts.semiBold },
               ]}
             >
@@ -349,16 +441,19 @@ function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BACKGROUND },
-  header: { paddingHorizontal: 20, paddingTop: 12, gap: 14 },
+  container: { flex: 1, backgroundColor: Palette.background },
+  mapContainer: { flex: 1, backgroundColor: MAP_BACKGROUND },
+  header: { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     minHeight: 40,
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 24, color: Palette.text },
+  title: { fontFamily: Fonts.semiBold, fontSize: 26, letterSpacing: -0.52, color: Palette.text },
   description: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21, color: SECONDARY },
+  fixedHeader: { backgroundColor: Palette.background, paddingBottom: 4, zIndex: 1 },
+  listIntro: { paddingHorizontal: 20, paddingTop: 10 },
   list: { paddingBottom: TAB_BAR_SPACE },
   sectionTitle: {
     fontFamily: Fonts.semiBold,
@@ -384,10 +479,56 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: Palette.surface,
   },
-  segment: { alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
-  segmentLarge: { flex: 1 },
-  segmentSmall: { paddingHorizontal: 14 },
-  segmentLabel: { fontFamily: Fonts.regular },
+  segment: {
+    flex: 1,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+  },
+  segmentLabel: { fontFamily: Fonts.regular, fontSize: 15 },
+  iconToggle: {
+    flexDirection: 'row',
+    padding: 3,
+    gap: 2,
+    borderRadius: 999,
+    backgroundColor: Palette.surface,
+  },
+  iconSegment: {
+    width: 36,
+    height: 30,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyState: { alignItems: 'center', paddingTop: 160, paddingHorizontal: 20 },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Palette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: { fontFamily: Fonts.semiBold, fontSize: 17, lineHeight: 26, color: Palette.text },
+  emptyText: {
+    marginTop: 6,
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: SECONDARY,
+    textAlign: 'center',
+  },
+  emptyButton: {
+    marginTop: 20,
+    height: 40,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    backgroundColor: Palette.primary,
+    justifyContent: 'center',
+  },
+  emptyButtonLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
   card: {
     marginHorizontal: 20,
     backgroundColor: Palette.surface,
@@ -412,8 +553,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   chipText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
-  statusText: { fontFamily: Fonts.regular, fontSize: 13, color: SECONDARY },
-  body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 26, color: Palette.text },
+  chipMuted: { backgroundColor: Palette.subtle },
+  chipTextMuted: { color: SECONDARY },
+  body: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
   meta: { fontFamily: Fonts.regular, fontSize: 13, color: SECONDARY },
   bottom: {
     position: 'absolute',
@@ -435,6 +577,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
   },
-  districtName: { fontFamily: Fonts.regular, fontSize: 17, color: Palette.text },
+  districtDivider: { borderBottomWidth: 1, borderBottomColor: DIVIDER },
+  districtName: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
   hint: { fontFamily: Fonts.regular, fontSize: 13, color: SECONDARY },
 });

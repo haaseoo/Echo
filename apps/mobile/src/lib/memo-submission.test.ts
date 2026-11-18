@@ -65,6 +65,7 @@ describe('메모 게시 진행', () => {
       status: 'sending',
       draft,
       center: cellCenter(cellOf(location)),
+      background: false,
     });
   });
 
@@ -72,7 +73,7 @@ describe('메모 게시 진행', () => {
     const t = setup();
     t.store.submit(draft, location);
     await t.resolve({ status: 'published', memo });
-    expect(t.store.get()?.status).toBe('published');
+    expect(t.store.get()).toMatchObject({ status: 'published', memoId: memo.id });
     expect(t.publishedCount()).toBe(1);
     expect(t.store.draftToEdit()).toBeNull();
   });
@@ -132,5 +133,14 @@ describe('메모 게시 진행', () => {
     await t.resolve({ status: 'held' });
     t.store.submit(draft, location);
     expect(t.calls.map((call) => call.key)).toEqual(['key-1', 'key-2']);
+  });
+
+  it('작성 시트를 닫으면 결과가 나와도 지도에서 기다리던 중으로 남는다', async () => {
+    const t = setup();
+    t.store.submit(draft, location);
+    t.store.toBackground();
+    expect(t.store.get()).toMatchObject({ status: 'sending', background: true });
+    await t.resolve({ status: 'held' });
+    expect(t.store.get()).toMatchObject({ status: 'held', background: true });
   });
 });

@@ -1,6 +1,5 @@
 import { cellOf, type LocationInput, type Memo } from '@echo/shared';
-import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -12,14 +11,23 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, Palette } from '@/constants/theme';
+import { getFreshLocation } from '@/lib/fresh-location';
+import { dayLabel } from '@/lib/dates';
 import { api, ApiRequestError } from '@/lib/api';
 import { remainingLabel } from '@/lib/grid-overlay';
 import { isAccuracyEnough, readErrorMessage } from '@/lib/memo-messages';
 
 const PAGE_SIZE = 20;
+
+type SheetEvents = {
+  addListener: (
+    type: 'sheetDetentChange',
+    callback: (event: { data: { index: number; stable: boolean } }) => void,
+  ) => () => void;
+};
 
 type Query = { gridId: string; location: LocationInput };
 
@@ -36,15 +44,25 @@ type State =
  */
 export default function CellScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  // 시트를 맨 위(전체 높이)까지 올렸을 때만 닫기 버튼을 보입니다. 절반일 때는 아래로 내려 닫습니다.
+  const [expanded, setExpanded] = useState(false);
+  useEffect(
+    () =>
+      // native-stack의 시트 높이 변경 이벤트. index는 sheetAllowedDetents([0.5, 1])의 위치입니다.
+      (navigation as unknown as SheetEvents).addListener('sheetDetentChange', (event) =>
+        setExpanded(event.data.index === 1),
+      ),
+    [navigation],
+  );
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const { coords } = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+      const coords = await getFreshLocation();
       if (!isAccuracyEnough(coords.accuracy)) {
         setState({
           phase: 'error',
@@ -110,22 +128,32 @@ export default function CellScreen() {
   };
 
   const now = new Date();
-  const count = state.phase === 'ready' && !state.nextCursor ? ` ${state.items.length}` : '';
+  // 피그마 「이 칸의 메모 (v2)」: "여기 남겨진 메모 3개". 아직 다 받지 않았으면 "20개 이상"
+  const count =
+    state.phase === 'ready' && state.items.length > 0
+      ? ` ${state.items.length}개${state.nextCursor ? ' 이상' : ''}`
+      : '';
 
+  // 화면 절반을 가리는 시트입니다 (app/_layout.tsx의 formSheet). 위로 끌어 올리면 크게, 아래로 내리면 닫힙니다.
+  // 손잡이는 시스템이 그리고, 닫기 버튼은 두지 않습니다.
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          onPress={() => router.back()}
-          style={styles.close}
-        >
-          <X size={22} color={Palette.text} strokeWidth={2} />
-        </Pressable>
-        <Text style={styles.title} accessibilityRole="header">
-          여기 남겨진 메모{count}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.flex]} accessibilityRole="header">
+            여기 남겨진 메모{count}
+          </Text>
+          {expanded && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="닫기"
+              onPress={() => router.back()}
+              style={styles.close}
+            >
+              <X size={22} color={Palette.text} strokeWidth={2} />
+            </Pressable>
+          )}
+        </View>
         <Text style={styles.caption}>가까이 있을 때만 볼 수 있어요</Text>
       </View>
 
@@ -154,6 +182,9 @@ export default function CellScreen() {
 
       {state.phase === 'ready' && (
         <FlatList
+          // 당겨서 새로고침해도 목록이 제목 영역 위로 올라오지 않게, 목록을 남은 영역 안에 가둡니다.
+          style={styles.flex}
+          contentInsetAdjustmentBehavior="never"
           data={state.items}
           keyExtractor={(memo) => memo.id}
           contentContainerStyle={styles.list}
@@ -178,7 +209,7 @@ export default function CellScreen() {
               {/* 피그마 「이 칸의 메모 (시트)」: 닉네임·날짜·남은 시간을 위에. 답장·반응 수는 보여 주지 않음 */}
               <View style={styles.meta}>
                 <Text style={styles.caption} numberOfLines={1}>
-                  {[item.nickname, shortDate(item.createdDate)]
+                  {[item.nickname, dayLabel(item.createdDate, new Date())]
                     .concat(item.isMine ? ['내 메모'] : [])
                     .concat(item.edited ? ['수정됨'] : [])
                     .join(' · ')}
@@ -197,19 +228,23 @@ export default function CellScreen() {
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
-/** '2026-11-13' → '11월 13일' */
-function shortDate(date: string) {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background },
-  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 6 },
+  container: { flex: 1, backgroundColor: Palette.background, overflow: 'hidden' },
+  // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14). 목록보다 위에 그려 겹치지 않게 합니다.
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 14,
+    gap: 4,
+    backgroundColor: Palette.background,
+    zIndex: 1,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  flex: { flex: 1 },
   close: {
     width: 44,
     height: 44,
@@ -217,9 +252,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 26, lineHeight: 34, color: Palette.text },
+  title: { fontFamily: Fonts.semiBold, fontSize: 22, lineHeight: 34, color: Palette.text },
   caption: {
     fontFamily: Fonts.regular,
     fontSize: 13,
@@ -236,9 +270,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   retryLabel: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.textOnPrimary },
-  list: { paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
   card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 12 },
-  questionLine: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.coralText },
+  questionLine: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.textSecondary },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   badge: {
     backgroundColor: Palette.brandSoft,

@@ -1,5 +1,5 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import type { ImageSourcePropType } from 'react-native';
+import { Platform, type ImageSourcePropType } from 'react-native';
 
 import archiveActive from '@/assets/images/tabs/archive-active.png';
 import archiveInactive from '@/assets/images/tabs/archive-inactive.png';
@@ -25,7 +25,8 @@ export function AppTabs() {
 
   return (
     <NativeTabs
-      backgroundColor={theme.background}
+      // iOS는 시스템 기본 탭바(iOS 26 Liquid Glass)를 그대로 씁니다. 바탕색을 지정하면 유리 효과가 가려지므로 Android에만 줍니다.
+      backgroundColor={Platform.OS === 'android' ? theme.background : undefined}
       tintColor={Colors.brand}
       // Android Material 탭바가 선택된 아이콘 뒤에 그리는 알약 배경을 끕니다.
       disableIndicator
