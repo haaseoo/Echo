@@ -70,7 +70,7 @@ pnpm android      # 에뮬레이터에 빌드 후 설치, 번들러까지 실행
 
 이후 일상 개발에서는 `pnpm dev:mobile`만 실행하면 됩니다.
 
-**iOS**: App Store에서 Xcode를 설치한 뒤 `pnpm ios`를 실행합니다. Xcode 없이 빌드하려면 EAS 클라우드 빌드를 사용합니다. 실기기에 설치하려면 `apps/mobile/.env`의 `APPLE_TEAM_ID`에 본인 Apple 개발자 계정의 Team ID를 넣습니다. 이 값은 `app.config.ts`에서 읽으며 커밋하지 않습니다.
+**iOS**: App Store에서 Xcode를 설치한 뒤 `pnpm ios`를 실행합니다. Xcode 없이 빌드하려면 EAS 클라우드 빌드를 사용합니다. 실기기에 설치하려면 `apps/mobile/.env`의 `APPLE_TEAM_ID`에 본인 Apple 개발자 계정의 Team ID를 넣습니다. 이 값은 `app.config.ts`에서 읽으며 커밋하지 않습니다. 무료 Apple 계정을 쓰는데 `com.appletree.echo`를 이미 다른 팀원이 등록했다면 `IOS_BUNDLE_ID`에 `com.appletree.echo.<이름>`처럼 본인만 쓰는 번들 ID를 넣습니다.
 
 **실기기**: 따로 설정하지 않아도 됩니다. 앱은 Metro에 접속한 주소로 API 서버(포트 4000)에도 접속하므로, Wi-Fi든 USB 케이블이든 Metro에 연결되면 API에도 연결됩니다. 기기끼리 통신을 막는 Wi-Fi(학교·회사 등)에서는 USB 케이블로 연결합니다.
 
