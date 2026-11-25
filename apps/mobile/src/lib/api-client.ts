@@ -157,7 +157,10 @@ export function createApiClient(options: {
      * 탈퇴 후 30일 안에 같은 계정으로 들어오면 계정이 복구되고 `restored`가 true입니다.
      * 제공자 토큰은 요청 본문으로만 보내며 어디에도 남기지 않습니다.
      */
-    async socialLogin(provider: SocialProvider, accessToken: string): Promise<{ restored: boolean }> {
+    async socialLogin(
+      provider: SocialProvider,
+      accessToken: string,
+    ): Promise<{ restored: boolean }> {
       const { data } = await request(`/auth/${provider}`, {
         method: 'POST',
         body: { accessToken },

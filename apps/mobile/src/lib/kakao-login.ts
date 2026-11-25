@@ -14,7 +14,8 @@ let initializing: Promise<void> | null = null;
 /** SDK를 앱을 켠 뒤 처음 쓸 때 한 번만 초기화합니다. 실패하면 다음에 다시 시도합니다. */
 function ensureInitialized(): Promise<void> {
   const appKey: unknown = Constants.expoConfig?.extra?.kakaoNativeAppKey;
-  if (typeof appKey !== 'string' || appKey === '') return Promise.reject(new KakaoNotConfiguredError());
+  if (typeof appKey !== 'string' || appKey === '')
+    return Promise.reject(new KakaoNotConfiguredError());
   initializing ??= initializeKakaoSDK(appKey).catch((error: unknown) => {
     initializing = null;
     throw error;

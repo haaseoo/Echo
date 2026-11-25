@@ -4,7 +4,12 @@ import { redirectSystemPath } from './native-intent';
 
 describe('앱 밖에서 들어온 주소 처리', () => {
   it('네이버 로그인 복귀 주소는 실행 중에는 무시한다', () => {
-    expect(redirectSystemPath({ path: 'echonaverlogin://authorize?error=access_denied', initial: false })).toBeNull();
+    expect(
+      redirectSystemPath({
+        path: 'echonaverlogin://authorize?error=access_denied',
+        initial: false,
+      }),
+    ).toBeNull();
     expect(redirectSystemPath({ path: 'EchoNaverLogin://x', initial: false })).toBeNull();
   });
 
