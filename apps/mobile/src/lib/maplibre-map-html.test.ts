@@ -8,12 +8,20 @@ import {
 } from './maplibre-map-html';
 
 describe('시안 지도 (MapLibre)', () => {
-  it('바탕은 디자인 규칙의 지도 색(회색 땅, 연두 공원, 흰 도로)으로 그린다', () => {
+  it('바탕은 지도 색(밝은 땅, 연두 공원, 흰 길, 노란 큰길)으로 그린다', () => {
     const layers = buildMapStyle().layers;
     const paint = (id: string) => layers.find((layer) => layer.id === id)?.paint;
     expect(paint('ground')).toEqual({ 'background-color': MAP_COLORS.ground });
     expect(paint('park')).toEqual({ 'fill-color': MAP_COLORS.park });
-    expect(paint('road')).toMatchObject({ 'line-color': MAP_COLORS.road });
+    expect(paint('road')).toMatchObject({
+      'line-color': [
+        'match',
+        ['get', 'class'],
+        ['motorway', 'trunk', 'primary'],
+        MAP_COLORS.roadMajor,
+        MAP_COLORS.road,
+      ],
+    });
   });
 
   it('라이브러리는 고정한 버전으로 불러오고, 앱이 쓰는 조작 함수를 제공한다', () => {
