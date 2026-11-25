@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -15,7 +14,6 @@ import { api } from '@/lib/api';
 
 /** 회원 탈퇴. 즉시 로그아웃되고 계정은 30일 보관 후 삭제됩니다 (mvp-policies "인증과 계정"). */
 export default function WithdrawScreen() {
-  const router = useRouter();
   const [agreed, setAgreed] = useState(false);
   const [sending, setSending] = useState(false);
   // 피그마 「회원 탈퇴 - 체크 전/후」: 확인 전에는 회색 체크, 확인하면 빨간 체크·상자·버튼
@@ -30,8 +28,8 @@ export default function WithdrawScreen() {
         onPress: async () => {
           setSending(true);
           try {
+            // 세션이 지워지면 탭 레이아웃이 열린 화면을 모두 닫고 시작하기(로그인)를 띄웁니다.
             await api.deleteAccount();
-            router.dismissTo('/(tabs)/mypage');
           } catch {
             Alert.alert('탈퇴하지 못했어요', '잠시 뒤 다시 시도해 주세요.');
           } finally {

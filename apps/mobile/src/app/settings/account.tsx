@@ -18,10 +18,8 @@ export default function AccountScreen() {
       {
         text: '로그아웃',
         style: 'destructive',
-        onPress: () => {
-          void api.logout();
-          router.back();
-        },
+        // 세션이 지워지면 탭 레이아웃이 열린 화면을 모두 닫고 시작하기(로그인)를 띄웁니다.
+        onPress: () => void api.logout(),
       },
     ]);
 

@@ -141,7 +141,11 @@ export default function LoginScreen() {
           </Text>
           에 동의하게 돼요.
         </Text>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.close}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          style={styles.close}
+        >
           <Text style={styles.closeLabel}>나중에 할게요</Text>
         </Pressable>
       </View>
