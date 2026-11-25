@@ -16,12 +16,14 @@ describe('소셜 로그인 취소 판단', () => {
   it('코드나 메시지에 cancel이 들어 있으면 취소로 본다', () => {
     expect(isLoginCancelled({ code: 'ClientFailed', message: 'User cancelled login' })).toBe(true);
     expect(isLoginCancelled({ code: 'E_CANCELLED' })).toBe(true);
+    expect(isLoginCancelled({ code: 'Naver-Cancelled' })).toBe(true);
     expect(isLoginCancelled({ message: 'CANCELED by user' })).toBe(true);
   });
 
   it('그 밖의 오류와 값은 취소가 아니다', () => {
     expect(isLoginCancelled({ code: 'Package-Unknown', message: '네트워크 오류' })).toBe(false);
     expect(isLoginCancelled(new Error('실패'))).toBe(false);
+    expect(isLoginCancelled({ code: 'Naver-Failed' })).toBe(false);
     expect(isLoginCancelled(null)).toBe(false);
     expect(isLoginCancelled('cancel')).toBe(false);
   });
