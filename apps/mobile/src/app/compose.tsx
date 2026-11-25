@@ -3,7 +3,7 @@ import { X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/settings';
 import { SheetHandle } from '@/components/sheet-handle';
+import { SheetKeyboardAvoider } from '@/components/sheet-keyboard-avoider';
 import { Fonts, Palette } from '@/constants/theme';
 import { useCurrentLocation } from '@/hooks/use-current-location';
 import { useSession } from '@/hooks/use-session';
@@ -100,6 +101,23 @@ export default function ComposeScreen() {
     [],
   );
 
+  // 키보드가 올라와 있으면 아래 안내 문구를 숨겨 입력칸이 보일 자리를 남깁니다.
+  const [keyboardShown, setKeyboardShown] = useState(false);
+  useEffect(() => {
+    // Android에는 Will 이벤트가 없어 Did 이벤트를 씁니다.
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setKeyboardShown(true),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setKeyboardShown(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const onChangeText = (value: string) => {
     setText(value);
     setError(null);
@@ -144,10 +162,7 @@ export default function ComposeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <SheetHandle />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <SheetKeyboardAvoider>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -160,6 +175,7 @@ export default function ComposeScreen() {
         </View>
 
         <ScrollView
+          style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           // 게시하는 중에는 내용을 고칠 수 없습니다.
@@ -249,9 +265,11 @@ export default function ComposeScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
-          <Text style={styles.footnote}>
-            자동 검토를 거쳐 공개되고,{'\n'}공개되면 24시간 동안 이 근처에서 볼 수 있어요.
-          </Text>
+          {!keyboardShown && (
+            <Text style={styles.footnote}>
+              자동 검토를 거쳐 공개되고,{'\n'}공개되면 24시간 동안 이 근처에서 볼 수 있어요.
+            </Text>
+          )}
           {posting ? (
             <View
               style={styles.posting}
@@ -270,7 +288,7 @@ export default function ComposeScreen() {
             />
           )}
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoider>
     </SafeAreaView>
   );
 }
