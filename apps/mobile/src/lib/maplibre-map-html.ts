@@ -13,12 +13,16 @@ export const MAPLIBRE_VERSION = '4.7.1';
 const TILES_URL = 'https://tiles.openfreemap.org/planet';
 const GLYPHS_URL = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
-/** 디자인 규칙의 지도 색 (map/ground, map/park). 물은 아주 연한 하늘색(2026-11-14 시안 A) */
+/**
+ * 지도 색. 2026-11-25 전체 채도를 올렸습니다(참고: 여행 앱 지도 시안 IMG_6067).
+ * 바탕은 밝게, 공원은 또렷한 연두, 물은 하늘색, 큰길은 연한 노랑으로 구분합니다.
+ */
 export const MAP_COLORS = {
-  ground: '#EDEDEA',
-  park: '#DDEFE3',
-  water: '#DFECF5',
+  ground: '#F2F2EE',
+  park: '#CFEBC9',
+  water: '#BCDDF3',
   road: '#FFFFFF',
+  roadMajor: '#FBE9AE',
   label: '#9E9E9E',
   poi: '#6B6B6B',
 } as const;
@@ -136,7 +140,16 @@ export function buildMapStyle() {
           ['!=', ['get', 'brunnel'], 'tunnel'],
         ],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': MAP_COLORS.road, 'line-width': roadWidth(6, 10) },
+        paint: {
+          'line-color': [
+            'match',
+            ['get', 'class'],
+            ['motorway', 'trunk', 'primary'],
+            MAP_COLORS.roadMajor,
+            MAP_COLORS.road,
+          ],
+          'line-width': roadWidth(6, 10),
+        },
       },
       {
         // 길 이름: 길을 따라 작게 씁니다.

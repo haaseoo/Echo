@@ -136,9 +136,13 @@ export default function CellScreen() {
 
   // 화면 절반을 가리는 시트입니다 (app/_layout.tsx의 formSheet). 위로 끌어 올리면 크게, 아래로 내리면 닫힙니다.
   // 손잡이는 시스템이 그리고, 닫기 버튼은 두지 않습니다.
+  //
+  // 머리와 목록을 감싸는 View 없이 그대로 둡니다. react-native-screens는 시트 안의 [머리, 목록] 구조만
+  // 알아보고 목록 높이를 지금 시트 높이(절반·전체)에 맞춥니다. 감싸면 목록이 시트보다 길게 잡혀,
+  // 만졌을 때 메모가 머리 뒤로 올라가 가려집니다. 머리는 하나의 화면 요소로 남도록 collapsable={false}를 줍니다.
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
-      <View style={styles.header}>
+    <>
+      <View style={styles.header} collapsable={false}>
         <View style={styles.titleRow}>
           <Text style={[styles.title, styles.flex]} accessibilityRole="header">
             여기 남겨진 메모{count}
@@ -158,14 +162,14 @@ export default function CellScreen() {
       </View>
 
       {state.phase === 'loading' && (
-        <View style={styles.center}>
+        <View style={[styles.center, { paddingBottom: insets.bottom }]}>
           <ActivityIndicator color={Palette.green} />
           <Text style={styles.caption}>위치를 확인하고 있어요.</Text>
         </View>
       )}
 
       {state.phase === 'error' && (
-        <View style={styles.center}>
+        <View style={[styles.center, { paddingBottom: insets.bottom }]}>
           <Text style={[styles.body, styles.centerText]}>{state.message}</Text>
           <Pressable
             accessibilityRole="button"
@@ -187,7 +191,7 @@ export default function CellScreen() {
           contentInsetAdjustmentBehavior="never"
           data={state.items}
           keyExtractor={(memo) => memo.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Palette.green} />
           }
@@ -228,20 +232,18 @@ export default function CellScreen() {
           )}
         />
       )}
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background, overflow: 'hidden' },
-  // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14). 목록보다 위에 그려 겹치지 않게 합니다.
+  // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14)
   header: {
     paddingHorizontal: 20,
     paddingTop: 28,
     paddingBottom: 14,
     gap: 4,
     backgroundColor: Palette.background,
-    zIndex: 1,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
@@ -270,7 +272,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   retryLabel: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.textOnPrimary },
-  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+  list: { paddingHorizontal: 16, gap: 10 },
   card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 12 },
   questionLine: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.textSecondary },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

@@ -27,6 +27,7 @@ import {
   type ReplyPage,
   type ReplyWriteResult,
   type Me,
+  type SocialProvider,
 } from '@echo/shared';
 
 import type { SessionStore } from './session';
@@ -149,6 +150,25 @@ export function createApiClient(options: {
       const { data } = await request('/auth/dev', { method: 'POST', body: { name }, auth: false });
       const tokens = authTokensSchema.parse(data);
       options.session.set({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+    },
+
+    /**
+     * 카카오·네이버 로그인. 앱이 제공자 SDK에서 받은 액세스 토큰을 서버에 보내면 서버가 검증한 뒤 Echo 토큰을 줍니다.
+     * 탈퇴 후 30일 안에 같은 계정으로 들어오면 계정이 복구되고 `restored`가 true입니다.
+     * 제공자 토큰은 요청 본문으로만 보내며 어디에도 남기지 않습니다.
+     */
+    async socialLogin(
+      provider: SocialProvider,
+      accessToken: string,
+    ): Promise<{ restored: boolean }> {
+      const { data } = await request(`/auth/${provider}`, {
+        method: 'POST',
+        body: { accessToken },
+        auth: false,
+      });
+      const tokens = authTokensSchema.parse(data);
+      options.session.set({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+      return { restored: tokens.restored };
     },
 
     /** 로그아웃. 서버의 세션을 폐기하고 기기의 세션을 지웁니다. 서버 요청이 실패해도 기기에서는 로그아웃합니다. */

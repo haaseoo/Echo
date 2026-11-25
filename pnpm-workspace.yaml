@@ -8,3 +8,5 @@ nodeLinker: hoisted
 # 설치 스크립트 실행을 허용할 패키지입니다. 그 외 패키지의 스크립트는 차단됩니다.
 allowBuilds:
   esbuild: true
+  # 네이버 로그인 SDK가 가져오는 패키지. 설치 때 로고를 출력할 뿐이라 실행하지 않습니다.
+  dooboolab-welcome: false

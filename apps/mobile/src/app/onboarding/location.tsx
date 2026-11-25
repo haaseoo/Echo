@@ -10,7 +10,8 @@ import { Palette } from '@/constants/theme';
 export default function LocationPermissionScreen() {
   const router = useRouter();
   // 시작하기는 여기서 끝납니다. 알림 권한은 첫 메모를 게시한 뒤에 묻습니다 (notification-ask).
-  const next = () => router.back();
+  // 시작하기 전체를 닫고 지도로 돌아갑니다. 닫을 화면이 없으면(앱을 막 켠 경우 등) 지도로 바꿉니다.
+  const next = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const allow = async () => {
     await Location.requestForegroundPermissionsAsync();
     next();

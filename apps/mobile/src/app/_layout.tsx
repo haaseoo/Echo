@@ -6,9 +6,15 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import pretendardRegular from '@/assets/fonts/Pretendard-Regular.otf';
 import pretendardSemiBold from '@/assets/fonts/Pretendard-SemiBold.otf';
 import { Fonts, Palette } from '@/constants/theme';
+import { sessionStore } from '@/lib/session';
+import { secureSessionStorage } from '@/lib/session-storage';
 
 // 하단 탭 묶음을 기본으로 열고, 메모 작성, 장소의 메모 목록, 메모 상세는 탭이 아닌 모달로 띄웁니다.
-export const unstable_settings = { initialRouteName: '(tabs)' };
+// anchor: 모달(시작하기 등)을 바로 열어도 그 아래에 탭 묶음이 항상 깔리게 합니다. 없으면 모달이 첫 화면이 되어 닫을 곳이 없습니다.
+export const unstable_settings = { anchor: '(tabs)' };
+
+// 앱을 켤 때 기기에 저장된 로그인 세션을 한 번 불러옵니다. 끝날 때까지 로그인 화면 판단은 미룹니다.
+void sessionStore.connect(secureSessionStorage);
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
