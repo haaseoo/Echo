@@ -6,12 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import logo from '@/assets/images/logo.png';
 import { Fonts, Palette } from '@/constants/theme';
 import { api, ApiRequestError } from '@/lib/api';
+import { clearKakaoSession, getKakaoAccessToken, KakaoNotConfiguredError } from '@/lib/kakao-login';
+import { isLoginCancelled, loginErrorKind, loginFailureMessage } from '@/lib/social-login';
 
 const DEV_ACCOUNT_NAME = 'tester';
 
 /**
  * 시작하기 - 로그인 (피그마 「로그인」).
- * 카카오·네이버 앱 로그인은 아직 붙이지 않았습니다(다음 작업). 개발 빌드에서는 개발용 계정으로 들어갑니다.
+ * 카카오 로그인은 연결되어 있고, 네이버 앱 로그인은 아직 붙이지 않았습니다(다음 작업).
+ * 개발 빌드에서는 개발용 계정으로도 들어갈 수 있습니다.
  */
 export default function LoginScreen() {
   const router = useRouter();
@@ -40,7 +43,33 @@ export default function LoginScreen() {
     }
   };
 
-  const social = () => Alert.alert('준비 중이에요', '카카오·네이버 로그인은 곧 열어 둘게요.');
+  const kakaoLogin = async () => {
+    setBusy(true);
+    try {
+      const kakaoToken = await getKakaoAccessToken();
+      const { restored } = await api.socialLogin('kakao', kakaoToken);
+      if (restored) {
+        Alert.alert('계정을 되찾았어요', '탈퇴하기 전의 계정으로 다시 들어왔어요.');
+      }
+      await afterLogin();
+    } catch (err) {
+      if (isLoginCancelled(err)) return;
+      // 개발 중에만, 토큰 없이 오류 종류만 Metro 로그에 남겨 원인을 찾을 수 있게 합니다.
+      if (__DEV__) console.warn('[카카오 로그인] 실패 종류:', loginErrorKind(err));
+      Alert.alert(
+        '로그인하지 못했어요',
+        err instanceof KakaoNotConfiguredError
+          ? '이 앱에는 카카오 설정이 없어요. apps/mobile/.env의 KAKAO_NATIVE_APP_KEY를 확인하고 앱을 다시 만들어 주세요.'
+          : loginFailureMessage(err),
+      );
+    } finally {
+      // 서버 확인이 끝났으니 기기의 SDK에 남은 카카오 로그인 정보는 지웁니다.
+      void clearKakaoSession();
+      setBusy(false);
+    }
+  };
+
+  const naverSoon = () => Alert.alert('준비 중이에요', '네이버 로그인은 곧 열어 둘게요.');
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -54,14 +83,17 @@ export default function LoginScreen() {
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
-          onPress={social}
+          disabled={busy}
+          onPress={() => void kakaoLogin()}
           style={[styles.social, { backgroundColor: '#FEE500' }]}
         >
-          <Text style={[styles.socialLabel, { color: '#191919' }]}>카카오로 계속하기</Text>
+          <Text style={[styles.socialLabel, { color: '#191919' }]}>
+            {busy ? '들어가는 중…' : '카카오로 계속하기'}
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={social}
+          onPress={naverSoon}
           style={[styles.social, { backgroundColor: '#03C75A' }]}
         >
           <Text style={[styles.socialLabel, { color: '#FFFFFF' }]}>네이버로 계속하기</Text>

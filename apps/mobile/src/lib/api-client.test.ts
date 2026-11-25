@@ -128,6 +128,37 @@ describe('API 클라이언트', () => {
     await expect(off.client.devLogin('tester')).rejects.toMatchObject({ status: 404 });
   });
 
+  it('소셜 로그인은 제공자 토큰을 본문으로만 보내고 Echo 토큰을 세션에 저장한다', async () => {
+    const { client, session, calls } = setup([() => json(200, tokens('kakao'))]);
+
+    const result = await client.socialLogin('kakao', 'kakao-provider-token');
+    expect(result).toEqual({ restored: false });
+    expect(session.get()).toEqual({ accessToken: 'access-kakao', refreshToken: 'refresh-kakao' });
+
+    const [call] = calls;
+    expect(call!.url).toBe('http://api.test/api/v1/auth/kakao');
+    expect(call!.url).not.toContain('kakao-provider-token');
+    expect(JSON.parse(String(call!.init.body))).toEqual({ accessToken: 'kakao-provider-token' });
+    expect(new Headers(call!.init.headers).has('authorization')).toBe(false);
+  });
+
+  it('탈퇴 후 30일 안의 소셜 로그인은 복구되었다고 알려 준다', async () => {
+    const body = { data: { ...tokens('back').data, restored: true } };
+    const { client } = setup([() => json(200, body)]);
+    await expect(client.socialLogin('kakao', 't')).resolves.toEqual({ restored: true });
+  });
+
+  it('소셜 로그인이 거절되면 세션을 만들지 않고 오류를 던진다', async () => {
+    const { client, session } = setup([
+      () => json(401, { error: { code: 'OAUTH_FAILED', message: '로그인을 확인하지 못했어요.' } }),
+    ]);
+    await expect(client.socialLogin('kakao', 'bad')).rejects.toMatchObject({
+      status: 401,
+      code: 'OAUTH_FAILED',
+    });
+    expect(session.get()).toBeNull();
+  });
+
   it('격자 메모 목록은 격자 ID와 위치를 URL이 아닌 본문으로 보낸다', async () => {
     const { client, session, calls } = setup([
       () => json(200, { data: { items: [], nextCursor: null } }),
