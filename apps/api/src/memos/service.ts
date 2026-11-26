@@ -267,6 +267,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
           return { replay: (existing?.outcome ?? null) as HttpResult | null };
         }
 
+        // 생성 간격은 마지막으로 공개된 메모부터 셉니다. 차단·보류된 글을 고쳐 다시 쓸 때는 기다리지 않습니다.
         const [user] = await tx
           .select({ last: users.lastMemoSubmittedAt })
           .from(users)
@@ -283,11 +284,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
             });
           }
         }
-        await tx
-          .update(users)
-          .set({ lastMemoSubmittedAt: submittedAt })
-          .where(eq(users.id, userId));
-        return { previous: last };
+        return { claimed: true };
       });
 
       if ('replay' in claim) {
@@ -318,6 +315,10 @@ export function createMemoService({ db, now, moderate }: Deps) {
                 expiresAt: initialExpiry(decidedAt),
               })
               .returning({ id: memos.id });
+            await tx
+              .update(users)
+              .set({ lastMemoSubmittedAt: decidedAt })
+              .where(eq(users.id, userId));
             const nickname = randomNickname();
             await tx.insert(threadParticipants).values({
               memoId: memo!.id,
@@ -370,16 +371,10 @@ export function createMemoService({ db, now, moderate }: Deps) {
           return result;
         });
       } catch (err) {
-        // 처리하지 못한 요청은 기록과 생성 간격을 되돌려 같은 키로 다시 시도할 수 있게 합니다.
-        await db.transaction(async (tx) => {
-          await tx
-            .delete(memoRequests)
-            .where(and(eq(memoRequests.userId, userId), eq(memoRequests.requestKey, requestKey)));
-          await tx
-            .update(users)
-            .set({ lastMemoSubmittedAt: claim.previous })
-            .where(eq(users.id, userId));
-        });
+        // 처리하지 못한 요청은 기록을 지워 같은 키로 다시 시도할 수 있게 합니다.
+        await db
+          .delete(memoRequests)
+          .where(and(eq(memoRequests.userId, userId), eq(memoRequests.requestKey, requestKey)));
         throw err;
       }
     },

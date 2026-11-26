@@ -161,6 +161,20 @@ describe('메모 작성', () => {
       expect((await user.createMemo('둘째 글')).status).toBe(201);
     }));
 
+  it('차단·보류된 글은 생성 간격을 세지 않아 고쳐 바로 다시 쓸 수 있다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const user = await h.login();
+      h.moderation.set({ verdict: 'block', categories: ['profanity'] });
+      expect((await user.createMemo('나쁜 글')).status).toBe(422);
+      h.moderation.set({ verdict: 'hold', categories: [] });
+      expect((await user.createMemo('애매한 글')).status).toBe(202);
+
+      h.moderation.set({ verdict: 'publish', categories: [] });
+      expect((await user.createMemo('고친 글')).status).toBe(201);
+      expect((await user.createMemo('바로 또')).status).toBe(429);
+    }));
+
   it('검토 중 오류가 나면 요청 기록과 생성 간격을 되돌려 다시 시도할 수 있다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);
