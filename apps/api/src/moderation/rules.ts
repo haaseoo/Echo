@@ -4,7 +4,7 @@ import { BANNED_WORDS } from './banned-words';
 
 /**
  * 1차 규칙 필터 (docs/decisions/mvp-policies.md "콘텐츠 검토").
- * - 전화번호, 금칙어, 반복 문자: 차단
+ * - 전화번호, 금칙어(욕설·비속어), 반복 문자: 차단
  * - URL: 보류 (가게 소개처럼 정상적인 경우가 있어 운영자가 확인)
  * 걸리지 않으면 null을 반환하고 AI 판정으로 넘어갑니다.
  */
@@ -31,7 +31,7 @@ export function checkRules(text: string): RuleResult | null {
   if (PHONE_PATTERNS.some((pattern) => pattern.test(text))) categories.add('personal_info');
   if (REPEAT_PATTERN.test(text)) categories.add('spam');
   const normalized = normalizeForWords(text);
-  if (BANNED_WORDS.some((word) => normalized.includes(word))) categories.add('harassment');
+  if (BANNED_WORDS.some((word) => normalized.includes(word))) categories.add('profanity');
 
   if (categories.size > 0) return { verdict: 'block', categories: [...categories] };
   if (URL_PATTERN.test(text)) return { verdict: 'hold', categories: ['spam'] };

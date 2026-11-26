@@ -53,6 +53,7 @@ export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 export const moderationCategorySchema = z.enum([
   'personal_info',
   'harassment',
+  'profanity',
   'hate_threat',
   'illegal',
   'spam',

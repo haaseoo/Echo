@@ -9,7 +9,8 @@ import {
 /** 차단 사유 범주를 사용자에게 보여 줄 말로 바꿉니다. */
 export const CATEGORY_LABELS: Record<ModerationCategory, string> = {
   personal_info: '개인정보나 위치 노출',
-  harassment: '특정인을 향한 괴롭힘이나 욕설',
+  harassment: '특정인을 향한 괴롭힘',
+  profanity: '욕설이나 비속어',
   hate_threat: '혐오 표현이나 위협',
   illegal: '불법행위 조장',
   spam: '광고나 도배',
@@ -26,6 +27,10 @@ export const CATEGORY_DETAILS: Record<ModerationCategory, { title: string; detai
     title: '특정인 괴롭힘',
     detail:
       '특정인을 향한 욕설이나 괴롭힘으로 보이는 표현이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+  },
+  profanity: {
+    title: '욕설·비속어',
+    detail: '욕설이나 비속어가 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
   },
   hate_threat: {
     title: '혐오·위협 표현',

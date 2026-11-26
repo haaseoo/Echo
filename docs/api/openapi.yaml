@@ -672,7 +672,7 @@ components:
               type: array
               items:
                 type: string
-                enum: [personal_info, harassment, hate_threat, illegal, spam]
+                enum: [personal_info, harassment, profanity, hate_threat, illegal, spam]
 
     Location:
       type: object

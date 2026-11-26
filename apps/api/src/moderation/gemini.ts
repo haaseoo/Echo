@@ -32,6 +32,7 @@ const SYSTEM_INSTRUCTION = `너는 위치 기반 익명 메모 앱 "Echo"의 게
 차단 범주:
 - personal_info: 특정인의 실명·연락처·주소·계정, 또는 특정인의 현재 위치나 동선 노출
 - harassment: 특정인을 겨냥한 괴롭힘, 조롱, 성희롱
+- profanity: 특정인을 겨냥하지 않은 심한 욕설·비속어 (누군가를 겨냥한 욕설은 harassment)
 - hate_threat: 집단 혐오 표현, 폭력 위협
 - illegal: 마약·도박·불법 거래 등 불법행위 조장
 - spam: 광고, 도배, 의미 없는 반복

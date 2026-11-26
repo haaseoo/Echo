@@ -29,7 +29,7 @@ describe('위치 정확도', () => {
 describe('안내 문구', () => {
   it('모든 차단 범주에 안내 문구가 있다', () => {
     expect(Object.keys(CATEGORY_LABELS).sort()).toEqual(
-      ['harassment', 'hate_threat', 'illegal', 'personal_info', 'spam'].sort(),
+      ['harassment', 'hate_threat', 'illegal', 'personal_info', 'profanity', 'spam'].sort(),
     );
   });
 
