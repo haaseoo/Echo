@@ -356,7 +356,7 @@ export default function MemoScreen() {
             </View>
             {memo.question && (
               <Text style={styles.questionLine}>
-                ? {memo.question.placeName} · {memo.question.body}
+                {memo.question.placeName} · {memo.question.body}
               </Text>
             )}
             <Text style={styles.memoBody}>{memo.body}</Text>
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   info: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nickname: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.text },
+  nickname: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.text },
   caption: {
     fontFamily: Fonts.regular,
     fontSize: 13,

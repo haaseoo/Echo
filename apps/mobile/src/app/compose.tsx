@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -61,6 +61,13 @@ export default function ComposeScreen() {
   postingRef.current = posting;
   // 이 시트에서 결과(공개·보류·차단)를 받았는지. 받았으면 시트가 닫혀도 지도에서 다시 안내하지 않습니다.
   const resultShown = useRef(false);
+  // 시트는 한 번만 닫습니다. 결과 상태가 다시 갱신되거나 대기 타이머와 겹쳐 두 번 닫으면 GO_BACK 오류가 납니다.
+  const closed = useRef(false);
+  const close = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    if (router.canGoBack()) router.back();
+  }, [router]);
 
   const body = bodyStatus(text);
   const sending = submission?.status === 'sending';
@@ -73,25 +80,30 @@ export default function ComposeScreen() {
   useEffect(() => {
     if (!posting) return;
     if (status === 'published' || status === 'held' || status === 'blocked') {
+      if (resultShown.current) return;
       resultShown.current = true;
-      if (status === 'published') router.back();
-      else router.replace('/submission-result');
+      if (status === 'published') close();
+      else {
+        closed.current = true;
+        router.replace('/submission-result');
+      }
     } else if (status === 'failed' && submission?.status === 'failed') {
       // 시트에 남아 안내하고 다시 게시할 수 있게 합니다.
       setPosting(false);
       setError(submission.message);
     }
-  }, [posting, status, submission, router]);
+  }, [posting, status, submission, router, close]);
 
   // 오래 걸리면 시트를 닫고 지도에서 기다립니다.
   useEffect(() => {
     if (!posting) return;
     const timer = setTimeout(() => {
+      if (resultShown.current) return;
       submissions.toBackground();
-      router.back();
+      close();
     }, POSTING_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [posting, router]);
+  }, [posting, close]);
 
   // 게시 중에 시트를 닫아도 결과는 지도에서 안내합니다.
   useEffect(
@@ -167,7 +179,7 @@ export default function ComposeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="닫기"
-            onPress={() => router.back()}
+            onPress={close}
             style={styles.close}
           >
             <X size={22} color={Palette.text} strokeWidth={2} />
@@ -201,7 +213,14 @@ export default function ComposeScreen() {
             </Text>
           )}
           <View style={styles.chip}>
-            <View style={[styles.dot, !locationReady && { backgroundColor: Palette.error }]} />
+            {/* 피그마 「메모 작성 - 질문에 답하기 (시트)」: 질문에 답할 때는 물음표 핀 노랑 점 */}
+            <View
+              style={[
+                styles.dot,
+                questionId && { backgroundColor: Palette.question },
+                !locationReady && { backgroundColor: Palette.error },
+              ]}
+            />
             <Text style={styles.chipText}>
               {locationReady && questionId
                 ? '답한 메모는 질문과 함께 이 근처에 보여요'

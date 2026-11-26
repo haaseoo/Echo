@@ -224,7 +224,7 @@ export default function CellScreen() {
               </View>
               {item.question && (
                 <Text style={styles.questionLine} numberOfLines={1}>
-                  ? {item.question.body}
+                  {item.question.placeName} · {item.question.body}
                 </Text>
               )}
               <Text style={styles.body}>{item.body}</Text>
