@@ -12,8 +12,6 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +26,7 @@ import { MemoMenu } from '@/components/memo-menu';
 import { ReactionButton } from '@/components/reaction-button';
 import { RemainBadge } from '@/components/remain-badge';
 import { SheetHandle } from '@/components/sheet-handle';
+import { SheetKeyboardAvoider } from '@/components/sheet-keyboard-avoider';
 import { Fonts, Palette } from '@/constants/theme';
 import { getFreshLocation } from '@/lib/fresh-location';
 import { dayLabel } from '@/lib/dates';
@@ -320,10 +319,8 @@ export default function MemoScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      {/* 모달 시트에서는 KeyboardAvoidingView가 시트 위치를 계산하지 못해 답장 입력창이 키보드에 가려집니다. */}
+      <SheetKeyboardAvoider>
         <Header onClose={() => router.back()} onMore={() => setMenuOpen(true)} />
         <MemoMenu
           visible={menuOpen}
@@ -516,7 +513,7 @@ export default function MemoScreen() {
             </Text>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboardAvoider>
     </SafeAreaView>
   );
 }
@@ -601,8 +598,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   authorBadgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
-  // 답장 입력줄 바로 위에 뜨는 안내 카드
-  toast: { position: 'absolute', left: 6, right: 6, bottom: '100%', marginBottom: 16 },
+  // 답장 입력줄 바로 위에 뜨는 안내 카드. 입력줄(composer 좌우 여백 16)과 양 끝을 맞춥니다.
+  toast: { position: 'absolute', left: 16, right: 16, bottom: '100%', marginBottom: 16 },
   questionLine: { fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary },
   memoBody: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
   body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22, color: Palette.text },
