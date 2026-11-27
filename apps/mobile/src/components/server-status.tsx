@@ -1,37 +1,43 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Fonts, Palette } from '@/constants/theme';
 import { useServerHealth } from '@/hooks/use-server-health';
-import { useTheme } from '@/hooks/use-theme';
 import { API_URL } from '@/lib/api';
 
+/** 개발 중에만 보이는 작은 서버 상태 표시. 점 색과 주소 한 줄만 보여 줍니다. */
 export function ServerStatus() {
-  const theme = useTheme();
   const result = useServerHealth();
 
-  let label = '서버 확인 중';
+  let label = '확인 중';
   let healthy = false;
   if (result.state === 'unreachable') {
-    label = '서버에 연결할 수 없음';
+    label = '연결 안 됨';
   } else if (result.state === 'loaded') {
     healthy = result.health.status === 'ok';
-    label = healthy ? `서버 정상 · PostGIS ${result.health.postgis}` : '서버 응답, DB 오류';
+    label = healthy ? '서버 정상' : 'DB 오류';
   }
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.surface }]}>
-      <View style={styles.row}>
-        <View style={[styles.dot, { backgroundColor: healthy ? Colors.brand : Colors.accent }]} />
-        <Text style={{ color: theme.text }}>{label}</Text>
-      </View>
-      <Text style={[styles.url, { color: theme.textSecondary }]}>{API_URL}</Text>
+    <View style={styles.pill}>
+      <View style={[styles.dot, { backgroundColor: healthy ? Colors.brand : Colors.accent }]} />
+      <Text style={styles.text} numberOfLines={1}>
+        {label} · {API_URL.replace(/^https?:\/\//, '')}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { alignSelf: 'stretch', borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  url: { fontSize: 12 },
+  pill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  text: { fontFamily: Fonts.regular, fontSize: 11, color: Palette.textSecondary },
 });

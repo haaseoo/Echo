@@ -10,7 +10,7 @@ import {
   Navigation,
   UserRound,
 } from 'lucide-react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Card, Row, SectionLabel, SettingsScreen, TextButton } from '@/components/settings';
 import { useLocationPermission } from '@/hooks/use-location-permission';
@@ -33,7 +33,7 @@ export default function MyPageScreen() {
     ]);
 
   return (
-    <SettingsScreen title="마이페이지" back={false}>
+    <SettingsScreen title="마이페이지" back={false} tabBar>
       <Card>
         {loggedIn ? (
           <Row
@@ -87,13 +87,20 @@ export default function MyPageScreen() {
           <Card>
             <Row icon={LogOut} title="로그아웃" arrow={false} onPress={logout} />
           </Card>
-          <TextButton
-            label="회원 탈퇴"
-            onPress={() => router.push('/settings/withdraw')}
-            destructive
-          />
+          {/* 내용이 짧아도 회원 탈퇴는 맨 아래(탭바 바로 위)에 둡니다. */}
+          <View style={styles.bottom}>
+            <TextButton
+              label="회원 탈퇴"
+              onPress={() => router.push('/settings/withdraw')}
+              destructive
+            />
+          </View>
         </>
       )}
     </SettingsScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  bottom: { marginTop: 'auto' },
+});

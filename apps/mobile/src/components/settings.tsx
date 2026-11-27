@@ -14,8 +14,11 @@ export function SettingsScreen({
   handle = false,
   children,
   footer,
+  tabBar = false,
 }: {
   title: string;
+  /** 떠 있는 하단 탭바 위에 그리는 탭 화면(마이페이지). 내용이 짧으면 마지막 요소가 탭바 바로 위에 붙습니다. */
+  tabBar?: boolean;
   back?: boolean;
   /** 아래로 밀어 닫는 시트(모달)로 띄울 때 맨 위 손잡이 */
   handle?: boolean;
@@ -24,7 +27,7 @@ export function SettingsScreen({
 }) {
   const router = useRouter();
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <SafeAreaView edges={tabBar ? ['top'] : ['top', 'bottom']} style={styles.screen}>
       {handle && <SheetHandle />}
       <View style={[styles.header, !back && styles.largeHeader]}>
         {back && (
@@ -41,7 +44,9 @@ export function SettingsScreen({
           {title}
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <ScrollView contentContainerStyle={[styles.content, tabBar && styles.tabContent]}>
+        {children}
+      </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}
     </SafeAreaView>
   );
@@ -219,6 +224,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: Fonts.semiBold, fontSize: 26, letterSpacing: -0.52, color: Palette.text },
   largeTitle: { fontFamily: Fonts.semiBold, fontSize: 24, color: Palette.text },
   content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
+  // iOS 26 탭바는 화면 아래에서 약 81 높이로 떠 있습니다. 그 바로 위까지 내용을 채웁니다.
+  tabContent: { flexGrow: 1, paddingBottom: 84 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
   sectionLabel: {
     fontFamily: Fonts.semiBold,

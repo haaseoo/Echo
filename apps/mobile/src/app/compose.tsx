@@ -360,7 +360,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 10 },
   body: { fontFamily: Fonts.regular, fontSize: 15, color: Palette.text },
   input: {
-    minHeight: 150,
+    // 키보드가 올라와도 스크랩 허용이 보이도록 줄임 (150 → 100, 2026-11-27 요청). 100자는 약 4줄이라 들어갑니다.
+    minHeight: 100,
     fontFamily: Fonts.regular,
     fontSize: 16,
     lineHeight: 24,

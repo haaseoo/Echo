@@ -42,6 +42,8 @@ export default function RootLayout() {
               sheetAllowedDetents: 'fitToContents',
               sheetGrabberVisible: true,
               sheetCornerRadius: 38,
+              // 시트가 비워 두는 맨 아래 띠도 내용과 같은 바탕색으로 칠합니다.
+              contentStyle: { backgroundColor: Palette.background },
             }}
           />
           {/* 이 칸의 메모: 화면 절반을 가리는 시트, 끌어 올리면 크게 (피그마 「이 칸의 메모 (v2)」) */}

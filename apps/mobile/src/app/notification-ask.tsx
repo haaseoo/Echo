@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton, TextButton } from '@/components/settings';
 import { Fonts, Palette } from '@/constants/theme';
@@ -14,11 +13,10 @@ import { Fonts, Palette } from '@/constants/theme';
  */
 export default function NotificationAskScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const done = () => router.back();
 
   return (
-    <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+    <View style={styles.sheet}>
       <View style={styles.sample} accessible accessibilityLabel="알림 예시: 새 답장이 달렸어요">
         <View style={styles.sampleIcon}>
           <MessageCircle size={20} color="#FFFFFF" strokeWidth={2} />
@@ -56,6 +54,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.background,
     paddingHorizontal: 20,
     paddingTop: 28,
+    // iOS 시트가 아래 안전 영역을 따로 비워 두므로 여기서는 더하지 않습니다 (2026-11-27 요청: 아래 여백 없애기).
+    paddingBottom: 4,
     gap: 20,
   },
   sample: {
@@ -95,5 +95,7 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: Palette.textSecondary,
   },
-  actions: { gap: 8, alignItems: 'stretch' },
+  // 시트 크기는 그대로 두고 버튼만 바닥 쪽으로 내립니다 (2026-11-27 요청).
+  // 위로 띄운 만큼 아래 여백을 줄여(음수 margin) fitToContents가 재는 높이는 같습니다.
+  actions: { gap: 8, alignItems: 'stretch', marginTop: 16, marginBottom: -16 },
 });

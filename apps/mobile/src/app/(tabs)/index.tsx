@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { Bell, Navigation, Pencil } from 'lucide-react-native';
 import { cellOf, parseGridId } from '@echo/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -55,12 +55,17 @@ export default function MapScreen() {
   const submission = useSubmission();
   const [range, setRange] = useState<CellRange | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // "근처에 남은 메아리가 없어요"를 닫으면 이번 실행 동안 다시 띄우지 않습니다.
+  const [emptyDismissed, setEmptyDismissed] = useState(false);
 
   // 작성 시트를 닫고 기다리던 메모가 보류·차단되면 결과 시트를 띄웁니다 (푸시 알림을 붙이기 전까지).
   // 첫 메모가 공개되면 알림 요청 시트를 띄웁니다 (피그마 「첫 메모 게시 후 - 알림 요청」).
+  // 작성 시트가 아직 떠 있을 때 띄우면 시트의 닫기(back)가 새 시트를 대신 닫아, 작성 시트가 "게시하는 중"으로
+  // 남습니다. 지도 화면이 다시 보일 때(시트가 닫힌 뒤) 띄웁니다.
+  const focused = useIsFocused();
   const shownResult = useRef<unknown>(null);
   useEffect(() => {
-    if (!submission || shownResult.current === submission) return;
+    if (!focused || !submission || shownResult.current === submission) return;
     if (
       submission.background &&
       (submission.status === 'held' || submission.status === 'blocked')
@@ -72,7 +77,7 @@ export default function MapScreen() {
       notificationAsked = true;
       router.push('/notification-ask');
     }
-  }, [submission, router]);
+  }, [focused, submission, router]);
 
   // 격자는 화면에 보이는 범위만큼 기기 안에서 계산합니다 (서버 요청 없음).
   // 지도를 움직여 보이는 칸 범위가 바뀔 때와 내가 있는 칸이 바뀔 때만 다시 계산합니다.
@@ -185,11 +190,13 @@ export default function MapScreen() {
             // 물음표 핀은 멀리 있는 것도 내려오므로, 지금 띄운 질문 카드가 없을 때만 봅니다.
             !shownQuestion &&
             !submission &&
-            !notice && (
+            !notice &&
+            !emptyDismissed && (
               <MapToast
                 icon="message"
                 title="근처에 남은 메아리가 없어요"
                 description="이 장소의 첫 메모를 남겨 보세요."
+                onClose={() => setEmptyDismissed(true)}
               />
             )}
           {/* 안내 카드가 있으면 그 아래, 없으면 로고 바로 아래에 이 장소의 질문 */}
@@ -237,21 +244,20 @@ export default function MapScreen() {
           onPress={() => map.current?.recenter()}
           style={styles.recenter}
         >
-          <Navigation size={22} color={Palette.text} strokeWidth={2} />
+          <GlassSurface interactive style={styles.circle}>
+            <Navigation
+              size={18}
+              color={Palette.green}
+              fill={Palette.green}
+              strokeWidth={2}
+              style={styles.recenterIcon}
+            />
+          </GlassSurface>
         </Pressable>
       )}
     </View>
   );
 }
-
-/** 지도 위에 뜨는 버튼의 그림자 (디자인 규칙: 지도 위에 뜨는 것에만 그림자) */
-const SHADOW = {
-  elevation: 4,
-  shadowColor: '#000000',
-  shadowOpacity: 0.12,
-  shadowRadius: 8,
-  shadowOffset: { width: 0, height: 2 },
-} as const;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -294,12 +300,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    // iOS 탭 바가 지도 위에 떠 있으므로 내 위치 버튼과 같은 높이에 둡니다.
-    bottom: 100,
-    height: 52,
-    paddingHorizontal: Spacing.four,
+    // iOS 탭 바가 지도 위에 떠 있으므로 내 위치 버튼과 같은 줄·같은 높이(44)로 둡니다 (2026-11-27 요청).
+    bottom: 104,
+    height: 44,
+    paddingHorizontal: 20,
     justifyContent: 'center',
-    borderRadius: 26,
+    borderRadius: 22,
     backgroundColor: Palette.primary,
     elevation: 2,
     shadowColor: '#000000',
@@ -308,18 +314,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   composeLabel: { color: '#FFFFFF', fontFamily: Fonts.semiBold, fontSize: 16 },
+  // 애플 지도처럼 작은 Liquid Glass 원에 채운 화살표 (2026-11-27 요청). 알림 버튼, 메모 남기기
+  // 버튼과 같은 44 높이로 한 줄에 둡니다.
   recenter: {
     position: 'absolute',
-    right: 30,
+    right: 24,
     // iOS 탭 바가 지도 위에 떠 있으므로 그 위에 둡니다.
-    bottom: 100,
-    // 메모 남기기 버튼(높이 52)과 같은 높이의 정원 (2026-11-16 요청)
-    width: 52,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 26,
-    backgroundColor: Palette.surface,
-    ...SHADOW,
+    bottom: 104,
+    borderRadius: 22,
   },
+  // 화살표 모양이 오른쪽 위로 치우쳐 보여 살짝 내립니다.
+  recenterIcon: { marginTop: 2, marginRight: 2 },
 });
