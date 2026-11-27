@@ -269,7 +269,8 @@ paths:
                         description: 물음표 핀. 운영자가 장소(격자)마다 써 둔 질문. 거리와 관계없이 모두 주고, 답하기는 accessible인 칸에서만
                         items:
                           type: object
-                          required: [id, gridId, center, placeName, body, accessible]
+                          required:
+                            [id, gridId, center, placeName, body, accessible, answerCount, answers]
                           properties:
                             id: { type: string, format: uuid }
                             gridId: { type: string }
@@ -278,6 +279,19 @@ paths:
                             body: { type: string, example: 오늘의 추천 학식 메뉴는? }
                             accessible:
                               { type: boolean, description: 이 격자 안에 있어 답할 수 있는지 }
+                            answerCount:
+                              { type: integer, minimum: 0, description: 공개 중인 답 메모 수 }
+                            answers:
+                              type: array
+                              description: 최신 답 메모 3개(PROVISIONAL.QUESTION_ANSWER_PREVIEW_COUNT). 거리와 관계없이 줌
+                              items:
+                                type: object
+                                required: [id, nickname, body, createdDate]
+                                properties:
+                                  id: { type: string, format: uuid }
+                                  nickname: { type: string, example: 배고픈 코끼리 }
+                                  body: { type: string, example: 오늘 학식 돈까스 바삭해요 }
+                                  createdDate: { type: string, format: date }
                       cells:
                         type: array
                         items:

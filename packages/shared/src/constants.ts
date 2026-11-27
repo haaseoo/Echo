@@ -62,4 +62,9 @@ export const PROVISIONAL = {
   NEARBY_PIN_RADIUS_CELLS: 10,
   /** 만료된 공개 메모 행을 완전히 지우기까지의 기간 (노션 "7일 후 완전소멸"을 공개 잔여 데이터에만 적용) */
   EXPIRED_MEMO_PURGE_DAYS: 7,
+  /**
+   * 물음표 핀 카드에서 거리와 관계없이 미리 보여 주는 답 메모 수 (최신순). 2026-11-27 제안, 팀 확인 전.
+   * 그 칸의 나머지 메모와 상세·답장은 지금처럼 그 칸 안에서만 열립니다.
+   */
+  QUESTION_ANSWER_PREVIEW_COUNT: 3,
 } as const;

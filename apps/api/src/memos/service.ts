@@ -16,6 +16,7 @@ import {
   type MemoPage,
   type ModerationCategory,
   type NearbyResponse,
+  type QuestionAnswerPreview,
   type UpdateMemoRequest,
 } from '@echo/shared';
 import {
@@ -235,6 +236,36 @@ export function createMemoService({ db, now, moderate }: Deps) {
     return question.id;
   }
 
+  /** 질문별 공개 중인 답 메모 수와 최신 답 미리보기. 질문은 운영자가 두는 몇 개뿐이라 질문마다 조회합니다. */
+  async function questionAnswers(questionIds: string[]) {
+    const at = now();
+    const counts = new Map<string, number>();
+    const previews = new Map<string, QuestionAnswerPreview[]>();
+    if (questionIds.length === 0) return { counts, previews };
+    const rows = await db
+      .select({ questionId: memos.questionId, count: count() })
+      .from(memos)
+      .where(and(inArray(memos.questionId, questionIds), isVisible(at)))
+      .groupBy(memos.questionId);
+    for (const row of rows) if (row.questionId) counts.set(row.questionId, row.count);
+    await Promise.all(
+      [...counts.keys()].map(async (questionId) => {
+        const latest = await selectMemos()
+          .where(and(eq(memos.questionId, questionId), isVisible(at)))
+          .orderBy(desc(memos.publishedAt), desc(memos.id))
+          .limit(PROVISIONAL.QUESTION_ANSWER_PREVIEW_COUNT);
+        previews.set(
+          questionId,
+          latest.map((row) => {
+            const { id, nickname, body, createdDate } = toMemo(row, '');
+            return { id, nickname, body, createdDate };
+          }),
+        );
+      }),
+    );
+    return { counts, previews };
+  }
+
   return {
     /**
      * 메모 작성. 순서: 입력 검증 → 중복 요청·생성 간격 확인 → 규칙·AI 검토 → 판정 반영.
@@ -382,6 +413,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
     /**
      * 주변 격자별 공개 메모 수. 본문은 주지 않습니다. 본문은 사용자가 있는 격자에서만 열립니다.
      * 물음표 핀(운영자 질문)은 거리와 관계없이 모두 돌려줍니다. 답하기는 그 칸 안에서만 됩니다(accessible).
+     * 질문마다 공개 중인 답 메모 수와 최신 답 몇 개(미리보기)도 거리와 관계없이 줍니다.
      */
     async nearby(location: LocationInput): Promise<NearbyResponse> {
       const current = locateUser(location);
@@ -399,6 +431,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
           body: placeQuestions.body,
         })
         .from(placeQuestions);
+      const answers = await questionAnswers(questions.map((question) => question.id));
 
       return {
         currentGridId: current.gridId,
@@ -410,6 +443,8 @@ export function createMemoService({ db, now, moderate }: Deps) {
               ...question,
               center: cellCenter(cell),
               accessible: cell.gridId === current.gridId,
+              answerCount: answers.counts.get(question.id) ?? 0,
+              answers: answers.previews.get(question.id) ?? [],
             },
           ];
         }),

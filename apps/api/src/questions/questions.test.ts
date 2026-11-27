@@ -47,6 +47,37 @@ describe('물음표 핀', () => {
       expect(far.body.data.questions[0].accessible).toBe(false);
     }));
 
+  it('질문마다 답 메모 수와 최신 답 3개를 거리와 관계없이 준다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const questions = createQuestionService({ db, now: h.clock.now });
+      const question = await questions.upsert({
+        place: { gridId: BASE_GRID_ID },
+        placeName: '학생식당',
+        body: '오늘 학식 메뉴는?',
+      });
+      for (const body of ['돈까스', '김치찌개', '비빔밥', '라면']) {
+        const author = await h.login();
+        await author.createMemo(body, HERE, randomUUID(), { questionId: question.id });
+        h.clock.advance(1000);
+      }
+      // 질문에 답하지 않은 같은 칸의 메모는 세지 않습니다.
+      await (await h.login()).createMemo('그냥 메모', HERE, randomUUID());
+
+      const viewer = await h.login();
+      const far = await viewer.post('/memos/nearby', { location: FAR_AWAY });
+      const [shown] = nearbyResponseSchema.parse(far.body.data).questions;
+      expect(shown!.accessible).toBe(false);
+      expect(shown!.answerCount).toBe(4);
+      expect(shown!.answers.map((answer) => answer.body)).toEqual(['라면', '비빔밥', '김치찌개']);
+      // 칸 밖에서는 여전히 메모 목록을 열 수 없습니다.
+      const list = await viewer.post('/memos/in-cell', {
+        gridId: BASE_GRID_ID,
+        location: FAR_AWAY,
+      });
+      expect(list.status).toBe(403);
+    }));
+
   it('질문에 답한 메모는 질문과 함께 공개되고, 질문이 지워져도 메모는 남는다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);

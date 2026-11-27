@@ -254,6 +254,16 @@ export const nearbyCellSchema = z.object({
   accessible: z.boolean(),
 });
 
+/** 물음표 핀 카드에 미리 보여 주는 답 메모. 상세로 들어가지 않으므로 본문·닉네임·날짜만 줍니다. */
+export const questionAnswerPreviewSchema = z.object({
+  id: z.string(),
+  nickname: z.string(),
+  body: z.string(),
+  /** 날짜만 표기합니다 (한국 시간, YYYY-MM-DD). */
+  createdDate: z.iso.date(),
+});
+export type QuestionAnswerPreview = z.infer<typeof questionAnswerPreviewSchema>;
+
 /** 물음표 핀: 운영자가 장소마다 써 둔 질문. 사용자 메모와 구분해 표시합니다. */
 export const nearbyQuestionSchema = z.object({
   id: z.string(),
@@ -263,6 +273,10 @@ export const nearbyQuestionSchema = z.object({
   body: z.string(),
   /** 사용자가 이 격자 안에 있어 답할 수 있는지 */
   accessible: z.boolean(),
+  /** 공개 중인 답 메모 수 */
+  answerCount: z.number().int().nonnegative(),
+  /** 최신 답 메모 PROVISIONAL.QUESTION_ANSWER_PREVIEW_COUNT개. 거리와 관계없이 줍니다. */
+  answers: z.array(questionAnswerPreviewSchema),
 });
 export type NearbyQuestion = z.infer<typeof nearbyQuestionSchema>;
 
