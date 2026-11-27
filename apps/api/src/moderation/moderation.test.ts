@@ -11,6 +11,9 @@ describe('규칙 필터', () => {
     ['지역번호', '02 123 4567로 전화', 'personal_info'],
     ['반복 문자', 'ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', 'spam'],
     ['금칙어', '이 시 발 진짜', 'profanity'],
+    ['존나', '존나 짜증나네', 'profanity'],
+    ['ㅈ같', '이 엘리베이터 ㅈ같다', 'profanity'],
+    ['ㅈㄴ', 'ㅈㄴ 배고프다', 'profanity'],
   ])('%s는 차단한다', (_name, text, category) => {
     expect(checkRules(text)).toEqual({ verdict: 'block', categories: [category] });
   });

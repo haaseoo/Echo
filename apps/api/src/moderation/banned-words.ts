@@ -20,7 +20,10 @@ export const BANNED_WORDS: readonly string[] = [
   '느금마',
   '엠창',
   'fuck',
-  '졍이',
   'tlqkf',
   '븅',
+  '존나',
+  'ㅈㄴ',
+  'ㅈ같',
+  '좃같',
 ];

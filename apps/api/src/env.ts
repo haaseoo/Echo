@@ -20,7 +20,8 @@ const envSchema = z
     JWT_SECRET: z.string().min(32, 'JWT_SECRET은 32자 이상이어야 합니다.'),
     /** 비어 있으면 AI 판정을 할 수 없으므로 모든 메모가 보류됩니다 (자동 공개하지 않음). */
     GEMINI_API_KEY: optional,
-    GEMINI_MODEL: z.string().default('gemini-flash-latest'),
+    // Flash-Lite: 팀 결정(2026-11-27). 50문장 비교에서 판정이 충분하고 응답이 약 0.8초(Flash 약 5초)입니다.
+    GEMINI_MODEL: z.string().default('gemini-flash-lite-latest'),
     GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
     /** 카카오 앱 ID. 앱이 보낸 카카오 토큰이 Echo 앱에서 발급된 것인지 확인합니다. 비어 있으면 카카오 로그인을 거절합니다. */
     KAKAO_APP_ID: optional,
