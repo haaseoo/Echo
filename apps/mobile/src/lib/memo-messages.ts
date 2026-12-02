@@ -13,7 +13,7 @@ export const CATEGORY_LABELS: Record<ModerationCategory, string> = {
   profanity: '욕설이나 비속어',
   hate_threat: '혐오 표현이나 위협',
   illegal: '불법행위 조장',
-  spam: '광고나 도배',
+  spam: '도배',
 };
 
 /** 게시 결과 - 차단 시트의 사유 카드 (피그마 「게시 결과 - 차단」). 제목은 신고 사유 이름과 같게 맞춥니다. */
@@ -38,12 +38,12 @@ export const CATEGORY_DETAILS: Record<ModerationCategory, { title: string; detai
   },
   illegal: {
     title: '불법행위 조장',
-    detail: '불법행위를 권하거나 돕는 내용이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
+    detail:
+      '사기, 도박처럼 불법행위를 권하거나 홍보하는 내용이 있어요. 해당 부분을 빼고 다시 작성해 주세요.',
   },
   spam: {
-    title: '도배·광고',
-    detail:
-      '광고나 같은 내용을 반복하는 글로 보여요. 이 장소에 남기고 싶은 이야기로 다시 작성해 주세요.',
+    title: '도배',
+    detail: '같은 내용을 반복하는 글로 보여요. 이 장소에 남기고 싶은 이야기로 다시 작성해 주세요.',
   },
 };
 
@@ -92,6 +92,8 @@ export function writeErrorMessage(error: {
     case 'MEMO_EMPTY':
     case 'MEMO_TOO_LONG':
       return error.message;
+    case 'MEMO_DUPLICATE':
+      return '같은 내용의 메모가 이미 공개되어 있어요. 다른 이야기를 남겨 주세요.';
     default:
       return '메모를 남기지 못했어요. 잠시 후 다시 시도해 주세요.';
   }

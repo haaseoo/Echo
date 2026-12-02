@@ -6,10 +6,6 @@ import { checkRules } from './rules';
 
 describe('규칙 필터', () => {
   it.each([
-    ['전화번호', '연락 주세요 010-1234-5678', 'personal_info'],
-    ['붙여 쓴 전화번호', '01012345678로 문자', 'personal_info'],
-    ['지역번호', '02 123 4567로 전화', 'personal_info'],
-    ['반복 문자', 'ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', 'spam'],
     ['금칙어', '이 시 발 진짜', 'profanity'],
     ['존나', '존나 짜증나네', 'profanity'],
     ['ㅈ같', '이 엘리베이터 ㅈ같다', 'profanity'],
@@ -31,6 +27,20 @@ describe('규칙 필터', () => {
     expect(checkRules('오늘 돈가스 맛있었어요 ㅋㅋㅋ')).toBeNull();
     expect(checkRules('2026년 11월 7일 오후 3시')).toBeNull();
   });
+
+  it('같은 글자 반복은 규칙으로 막지 않는다', () => {
+    expect(checkRules('ㅠㅠㅠㅠㅠㅠㅠㅠㅠㅠㅠㅠ')).toBeNull();
+    expect(checkRules('2222222222222')).toBeNull();
+  });
+
+  it('전화번호는 규칙으로 막지 않는다', () => {
+    expect(checkRules('예약 문의 010-1234-5678')).toBeNull();
+    expect(checkRules('01012345678로 문자')).toBeNull();
+    expect(checkRules('라떼 할인해요 02-123-4567')).toBeNull();
+    expect(checkRules('예약 031 123 4567')).toBeNull();
+    expect(checkRules('문의 070-1234-5678')).toBeNull();
+    expect(checkRules('대표번호 1588-1234')).toBeNull();
+  });
 });
 
 describe('검토 순서', () => {
@@ -44,7 +54,8 @@ describe('검토 순서', () => {
         return { verdict: 'publish', categories: [] };
       }),
     );
-    expect((await moderate({ subject: 'memo', text: '010-1234-5678' })).verdict).toBe('block');
+    expect((await moderate({ subject: 'memo', text: '시발' })).verdict).toBe('block');
+    expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('hold');
     expect(called).toBe(false);
   });
 
@@ -72,7 +83,7 @@ describe('개발용 자동 공개', () => {
       verdict: 'publish',
       stage: 'dev_skip',
     });
-    expect((await moderate({ subject: 'memo', text: '010-1234-5678' })).verdict).toBe('block');
+    expect((await moderate({ subject: 'memo', text: '시발' })).verdict).toBe('block');
     expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('hold');
   });
 

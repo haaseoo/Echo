@@ -161,6 +161,30 @@ describe('메모 작성', () => {
       expect((await user.createMemo('둘째 글')).status).toBe(201);
     }));
 
+  it('내가 공개 중인 메모와 같은 본문은 다시 올릴 수 없다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const user = await h.login();
+      const first = await user.createMemo('라떼 반값 행사해요');
+      expect(first.status).toBe(201);
+
+      h.clock.advance(60 * 1000);
+      const again = await user.createMemo('  라떼 반값 행사해요  ');
+      expect(again.status).toBe(422);
+      expect(again.body.error).toMatchObject({ code: 'MEMO_DUPLICATE' });
+
+      // 다른 사람은 같은 글을 쓸 수 있습니다.
+      const other = await h.login();
+      expect((await other.createMemo('라떼 반값 행사해요')).status).toBe(201);
+
+      // 내 메모가 만료되면 다시 올릴 수 있습니다.
+      await db
+        .update(memos)
+        .set({ expiresAt: h.clock.now() })
+        .where(eq(memos.id, first.body.data.memo.id));
+      expect((await user.createMemo('라떼 반값 행사해요')).status).toBe(201);
+    }));
+
   it('차단·보류된 글은 생성 간격을 세지 않아 고쳐 바로 다시 쓸 수 있다', () =>
     withRollback(async (db) => {
       const h = createHarness(db);

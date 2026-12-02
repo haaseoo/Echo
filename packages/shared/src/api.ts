@@ -22,6 +22,8 @@ export const errorCodeSchema = z.enum([
   'LOCATION_OUT_OF_RANGE',
   'MEMO_TOO_LONG',
   'MEMO_EMPTY',
+  /** 내가 공개 중인 메모와 본문이 같음 (도배 방지) */
+  'MEMO_DUPLICATE',
   'IMAGE_UNSUPPORTED',
   'RATE_LIMITED',
   'MODERATION_BLOCKED',

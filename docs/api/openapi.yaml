@@ -228,7 +228,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '422':
-          description: MEMO_EMPTY, MEMO_TOO_LONG, LOCATION_ACCURACY_LOW, LOCATION_UNSUPPORTED, MODERATION_BLOCKED
+          description: MEMO_EMPTY, MEMO_TOO_LONG, MEMO_DUPLICATE, LOCATION_ACCURACY_LOW, LOCATION_UNSUPPORTED, MODERATION_BLOCKED
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -695,6 +695,7 @@ components:
                 - LOCATION_OUT_OF_RANGE
                 - MEMO_TOO_LONG
                 - MEMO_EMPTY
+                - MEMO_DUPLICATE
                 - IMAGE_UNSUPPORTED
                 - RATE_LIMITED
                 - MODERATION_BLOCKED

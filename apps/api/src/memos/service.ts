@@ -332,7 +332,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
 
   return {
     /**
-     * 메모 작성. 순서: 입력 검증 → 중복 요청·생성 간격 확인 → 규칙·AI 검토 → 판정 반영.
+     * 메모 작성. 순서: 입력 검증 → 중복 요청·생성 간격·같은 본문 확인 → 규칙·AI 검토 → 판정 반영.
      * publish만 공개 메모로 저장합니다. 공개 시간은 승인 시각부터 계산합니다.
      */
     async create(
@@ -378,6 +378,16 @@ export function createMemoService({ db, now, moderate }: Deps) {
               retryAfterSeconds: Math.ceil(wait / 1000),
             });
           }
+        }
+
+        // 도배 방지: 내가 공개 중인 메모와 본문이 같으면 다시 올리지 않습니다. 본문은 정규화된 값으로 저장돼 있습니다.
+        const [duplicate] = await tx
+          .select({ id: memos.id })
+          .from(memos)
+          .where(and(eq(memos.authorId, userId), eq(memos.body, body), isVisible(submittedAt)))
+          .limit(1);
+        if (duplicate) {
+          throw new ApiError(422, 'MEMO_DUPLICATE', '같은 내용의 메모가 이미 공개되어 있어요.');
         }
         return { claimed: true };
       });
