@@ -7,7 +7,7 @@ import {
   type Reply,
 } from '@echo/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowUp, Bookmark, Ellipsis } from 'lucide-react-native';
+import { ArrowUp, Bookmark, CornerDownRight, Ellipsis } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -605,7 +605,7 @@ const INPUT_LINE_HEIGHT = 20;
 
 /**
  * 답장 한 개: 닉네임·배지 … 날짜·더보기(점 세 개), 본문, 답장달기.
- * 답장의 답장(nested)은 들여 써서 맨 위 답장 아래에 쌓고, 더 깊은 답장이면 대상 닉네임을 앞에 붙입니다.
+ * 답장의 답장(nested)은 ↳ 표시와 카드로 맨 위 답장 아래에 쌓고, 더 깊은 답장이면 대상 닉네임을 앞에 붙입니다.
  */
 function ReplyItem({
   reply,
@@ -622,9 +622,9 @@ function ReplyItem({
 }) {
   // 대상 답장이 지워졌거나 아직 받지 않은 맨 위 답장은 무엇에 대한 답인지 요약을 보여 줍니다.
   const orphanParent = !nested ? reply.parent : null;
-  return (
-    <View style={[styles.reply, nested && styles.replyNested]}>
-      <View style={styles.info}>
+  const content = (
+    <View style={[styles.reply, nested && styles.replyNestedCard]}>
+      <View style={[styles.info, !nested && styles.replyInfoInset]}>
         <Text style={styles.replyNickname} numberOfLines={1}>
           {reply.nickname}
         </Text>
@@ -664,6 +664,19 @@ function ReplyItem({
       >
         <Text style={styles.replyActionLabel}>답장달기</Text>
       </Pressable>
+    </View>
+  );
+  if (!nested) return content;
+  // 답장의 답장: ↳ 표시와 함께 흰 카드에 하나씩 담습니다 (회색 바탕 위라 흰 카드로 구분).
+  return (
+    <View style={styles.replyNestedRow}>
+      <CornerDownRight
+        size={18}
+        color={Color.fg.neutralSubtle}
+        strokeWidth={1.8}
+        style={styles.replyArrow}
+      />
+      {content}
     </View>
   );
 }
@@ -751,12 +764,17 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: Space.x3 },
   replyGroup: { paddingVertical: Space.x1 },
   reply: { paddingVertical: Space.x2_5, gap: Space.x1 },
-  // 답장의 답장: 맨 위 답장 아래에 들여 쓰고 왼쪽에 옅은 선
-  replyNested: {
-    marginLeft: Space.x4,
-    paddingLeft: Space.x3,
-    borderLeftWidth: 2,
-    borderLeftColor: Color.stroke.neutral,
+  // 답장의 답장: ↳ 옆에 흰 카드로 하나씩
+  replyNestedRow: { flexDirection: 'row', gap: Space.x2, marginBottom: Space.x2 },
+  replyArrow: { marginTop: Space.x3 },
+  // 맨 위 답장의 날짜·더보기를 카드 안 답장(안쪽 여백 x4)과 같은 세로줄에 맞춥니다.
+  replyInfoInset: { paddingRight: Space.x4 },
+  replyNestedCard: {
+    flex: 1,
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.r4,
+    paddingHorizontal: Space.x4,
+    paddingVertical: Space.x3,
   },
   replyMore: { marginLeft: Space.x1 },
   replyAction: { alignSelf: 'flex-start', marginTop: Space.x0_5 },
