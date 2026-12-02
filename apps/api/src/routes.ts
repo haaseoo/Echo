@@ -167,6 +167,14 @@ export function createApiRouter(deps: ApiDeps): Router {
     res.status(result.status).json(result.body);
   });
 
+  router.delete('/memos/:memoId/replies/:replyId', async (req, res) => {
+    const memoId = memoIdParam(req.params.memoId);
+    const replyId = uuidSchema.safeParse(req.params.replyId);
+    if (!replyId.success) throw new ApiError(404, 'REPLY_NOT_FOUND', '답장을 찾을 수 없어요.');
+    await deps.threads.deleteReply(currentUserId(res), memoId, replyId.data);
+    res.status(204).end();
+  });
+
   router.put('/memos/:memoId/reaction', async (req, res) => {
     const memoId = memoIdParam(req.params.memoId);
     const input = parseBody(setReactionRequestSchema, req.body);

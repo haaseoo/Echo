@@ -208,6 +208,70 @@ export async function findMemoRow(tx: Database, memoId: string): Promise<MemoRow
   return row;
 }
 
+/**
+ * 메모 공개: 메모 행, 작성자의 스레드 닉네임, 내 보관함(own) 복사본을 만듭니다.
+ * 공개 시간은 at(게시 판정 또는 운영자 승인 시각)부터 계산합니다. 작성 요청과 운영자 승인이 함께 씁니다.
+ */
+export async function publishMemo(
+  tx: Database,
+  input: {
+    authorId: string;
+    gridId: string;
+    body: string;
+    scrapAllowed: boolean;
+    questionId: string | null;
+  },
+  at: Date,
+): Promise<MemoRow> {
+  const [memo] = await tx
+    .insert(memos)
+    .values({ ...input, publishedAt: at, expiresAt: initialExpiry(at) })
+    .returning({ id: memos.id });
+  await tx.insert(threadParticipants).values({
+    memoId: memo!.id,
+    userId: input.authorId,
+    nickname: randomNickname(),
+    isAuthor: true,
+    joinedAt: at,
+  });
+  const row = (await findMemoRow(tx, memo!.id))!;
+  // 내 메모는 공개될 때 내 보관함(own)에 자동으로 보관합니다. 공개가 끝나도 나에게는 남습니다.
+  await tx.insert(archiveItems).values({
+    ownerId: input.authorId,
+    kind: 'own',
+    sourceMemoId: memo!.id,
+    body: input.body,
+    gridId: input.gridId,
+    mine: true,
+    placeName: row.questionPlace,
+    memoDate: displayDate(at),
+    archivedAt: at,
+  });
+  return row;
+}
+
+/** 수정본 공개: 본문을 바꾸고 내 보관함(own) 복사본도 함께 바꿉니다. 스크랩한 복사본은 그대로 둡니다. */
+export async function applyMemoEdit(
+  tx: Database,
+  input: { memoId: string; authorId: string; body: string; scrapAllowed: boolean },
+  at: Date,
+) {
+  await tx
+    .update(memos)
+    .set({ body: input.body, scrapAllowed: input.scrapAllowed, editedAt: at })
+    .where(eq(memos.id, input.memoId));
+  await tx
+    .update(archiveItems)
+    .set({ body: input.body })
+    .where(
+      and(
+        eq(archiveItems.ownerId, input.authorId),
+        eq(archiveItems.kind, 'own'),
+        eq(archiveItems.sourceMemoId, input.memoId),
+      ),
+    );
+}
+
 export function createMemoService({ db, now, moderate }: Deps) {
   function selectMemos(tx: Database = db) {
     return tx
@@ -334,43 +398,15 @@ export function createMemoService({ db, now, moderate }: Deps) {
           let result: HttpResult;
 
           if (outcome.verdict === 'publish') {
-            const [memo] = await tx
-              .insert(memos)
-              .values({
-                authorId: userId,
-                gridId,
-                body,
-                scrapAllowed,
-                questionId,
-                publishedAt: decidedAt,
-                expiresAt: initialExpiry(decidedAt),
-              })
-              .returning({ id: memos.id });
+            const row = await publishMemo(
+              tx,
+              { authorId: userId, gridId, body, scrapAllowed, questionId },
+              decidedAt,
+            );
             await tx
               .update(users)
               .set({ lastMemoSubmittedAt: decidedAt })
               .where(eq(users.id, userId));
-            const nickname = randomNickname();
-            await tx.insert(threadParticipants).values({
-              memoId: memo!.id,
-              userId,
-              nickname,
-              isAuthor: true,
-              joinedAt: decidedAt,
-            });
-            const row = (await findMemo(memo!.id, tx))!;
-            // 내 메모는 공개될 때 내 보관함(own)에 자동으로 보관합니다. 공개가 끝나도 나에게는 남습니다.
-            await tx.insert(archiveItems).values({
-              ownerId: userId,
-              kind: 'own',
-              sourceMemoId: memo!.id,
-              body,
-              gridId,
-              mine: true,
-              placeName: row.questionPlace,
-              memoDate: displayDate(decidedAt),
-              archivedAt: decidedAt,
-            });
             result = {
               status: 201,
               body: { data: { status: 'published', memo: toMemo(row, userId) } },
@@ -546,21 +582,7 @@ export function createMemoService({ db, now, moderate }: Deps) {
         const logId = await logModeration(tx, 'memo_edit', outcome, decidedAt);
 
         if (outcome.verdict === 'publish') {
-          await tx
-            .update(memos)
-            .set({ body, scrapAllowed, editedAt: decidedAt })
-            .where(eq(memos.id, memoId));
-          // 내 보관함(own)의 복사본도 고친 내용으로 바꿉니다. 스크랩한 복사본은 그대로 둡니다.
-          await tx
-            .update(archiveItems)
-            .set({ body })
-            .where(
-              and(
-                eq(archiveItems.ownerId, userId),
-                eq(archiveItems.kind, 'own'),
-                eq(archiveItems.sourceMemoId, memoId),
-              ),
-            );
+          await applyMemoEdit(tx, { memoId, authorId: userId, body, scrapAllowed }, decidedAt);
           const updated = (await findMemo(memoId, tx))!;
           return {
             status: 200,

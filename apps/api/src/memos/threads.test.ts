@@ -226,6 +226,37 @@ describe('상세와 답장 목록', () => {
     }));
 });
 
+describe('답장 삭제', () => {
+  it('내 답장만 지울 수 있고, 지운 답장에 달린 답장은 남는다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const { memoId } = await seed(h);
+      const reader = await h.login();
+      const other = await h.login();
+      const parentId = (await reader.reply(memoId, '지울 답장')).body.data.reply.id as string;
+      await other.reply(memoId, '대댓글', { location: HERE, parentReplyId: parentId });
+
+      const forbidden = await other.delete(`/memos/${memoId}/replies/${parentId}`);
+      expect(forbidden.status).toBe(403);
+
+      const removed = await reader.delete(`/memos/${memoId}/replies/${parentId}`);
+      expect(removed.status).toBe(204);
+
+      const res = await reader.post(`/memos/${memoId}/thread`, { location: HERE });
+      const thread = memoThreadSchema.parse(res.body.data);
+      expect(thread.replyCount).toBe(1);
+      expect(thread.replies.items).toHaveLength(1);
+      expect(thread.replies.items[0]).toMatchObject({
+        body: '대댓글',
+        parent: { id: parentId, excerpt: '볼 수 없는 답장이에요.' },
+      });
+
+      const again = await reader.delete(`/memos/${memoId}/replies/${parentId}`);
+      expect(again.status).toBe(404);
+      expect(again.body.error.code).toBe('REPLY_NOT_FOUND');
+    }));
+});
+
 describe('반응', () => {
   it('종류마다 따로 켜고 끄며, 한 사람이 세 종류를 모두 남길 수 있다', () =>
     withRollback(async (db) => {

@@ -1,6 +1,7 @@
 import {
   displayDate,
   extendedExpiry,
+  isExpired,
   REACTION_KINDS,
   REPLY_MAX_LENGTH,
   REPLY_PREVIEW_COUNT,
@@ -139,6 +140,110 @@ const visibleReplies = (memoId: string) =>
 
 const gone = () => new ApiError(410, 'MEMO_GONE', '공개가 끝난 메모예요.');
 
+/** 스레드 닉네임. 처음 참여할 때 같은 스레드에서 쓰이지 않은 이름을 만들고 이후 재사용합니다. */
+async function ensureParticipant(tx: Database, memoId: string, userId: string, at: Date) {
+  const [existing] = await tx
+    .select({ nickname: threadParticipants.nickname })
+    .from(threadParticipants)
+    .where(and(eq(threadParticipants.memoId, memoId), eq(threadParticipants.userId, userId)));
+  if (existing) return;
+  const taken = await tx
+    .select({ nickname: threadParticipants.nickname })
+    .from(threadParticipants)
+    .where(eq(threadParticipants.memoId, memoId));
+  await tx.insert(threadParticipants).values({
+    memoId,
+    userId,
+    nickname: pickNickname(new Set(taken.map((row) => row.nickname))),
+    isAuthor: false,
+    joinedAt: at,
+  });
+}
+
+/** 답장 알림: 원본 작성자와 대상 답장 작성자에게 저장합니다. 본인, 탈퇴자, 알림을 끈 사용자는 제외합니다. */
+async function notifyReply(
+  tx: Database,
+  recipients: string[],
+  replierId: string,
+  memoId: string,
+  replyId: string,
+  at: Date,
+) {
+  const ids = [...new Set(recipients)].filter((id) => id !== replierId);
+  if (ids.length === 0) return;
+  const targets = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, ids), eq(users.notifyReplies, true), isNull(users.withdrawnAt)));
+  if (targets.length === 0) return;
+  await tx.insert(notifications).values(
+    targets.map((target) => ({
+      audience: 'user' as const,
+      recipientId: target.id,
+      type: 'reply_published',
+      memoId,
+      payload: { replyId },
+      createdAt: at,
+    })),
+  );
+}
+
+/**
+ * 답장 공개: 참여자로 등록하고 답장을 저장한 뒤 원본·대상 답장 작성자에게 알립니다.
+ * 원본 메모가 공개 중이 아니면(만료·비공개·격자 연결 없음) 아무것도 하지 않고 null을 돌려줍니다.
+ *
+ * extend: 공개 시간을 늘릴지. 사용자가 쓴 답장은 늘리고(최대 72시간), 보류됐다가 운영자가 승인한
+ * 답장은 늘리지 않습니다(docs/decisions/mvp-policies.md "공개 시간").
+ */
+export async function publishReply(
+  tx: Database,
+  input: { memoId: string; authorId: string; parentReplyId: string | null; body: string },
+  at: Date,
+  options: { extend: boolean },
+): Promise<{ replyId: string; expiresAt: Date } | null> {
+  // 동시에 들어온 답장이 연장을 덮어쓰지 않도록 메모 행을 잠급니다.
+  const [locked] = await tx
+    .select({
+      authorId: memos.authorId,
+      publishedAt: memos.publishedAt,
+      expiresAt: memos.expiresAt,
+      hiddenAt: memos.hiddenAt,
+      gridId: memos.gridId,
+    })
+    .from(memos)
+    .where(eq(memos.id, input.memoId))
+    .for('update');
+  if (!locked || locked.hiddenAt || !locked.gridId || isExpired(locked.expiresAt, at)) return null;
+  const expiresAt = options.extend ? extendedExpiry(locked, at) : locked.expiresAt;
+  if (!expiresAt) return null;
+
+  await ensureParticipant(tx, input.memoId, input.authorId, at);
+  const [reply] = await tx
+    .insert(replies)
+    .values({
+      memoId: input.memoId,
+      parentReplyId: input.parentReplyId,
+      authorId: input.authorId,
+      body: input.body,
+      publishedAt: at,
+    })
+    .returning({ id: replies.id });
+  if (options.extend) {
+    await tx.update(memos).set({ expiresAt }).where(eq(memos.id, input.memoId));
+  }
+
+  const recipients = [locked.authorId];
+  if (input.parentReplyId) {
+    const [target] = await tx
+      .select({ authorId: replies.authorId })
+      .from(replies)
+      .where(eq(replies.id, input.parentReplyId));
+    if (target) recipients.push(target.authorId);
+  }
+  await notifyReply(tx, recipients, input.authorId, input.memoId, reply!.id, at);
+  return { replyId: reply!.id, expiresAt };
+}
+
 /**
  * 답장과 반응. 원본 메모가 공개 중일 때만 쓰고 읽을 수 있습니다.
  *
@@ -226,54 +331,6 @@ export function createThreadService({ db, now, moderate }: Deps) {
     };
   }
 
-  /** 스레드 닉네임. 처음 참여할 때 같은 스레드에서 쓰이지 않은 이름을 만들고 이후 재사용합니다. */
-  async function ensureParticipant(tx: Database, memoId: string, userId: string, at: Date) {
-    const [existing] = await tx
-      .select({ nickname: threadParticipants.nickname })
-      .from(threadParticipants)
-      .where(and(eq(threadParticipants.memoId, memoId), eq(threadParticipants.userId, userId)));
-    if (existing) return;
-    const taken = await tx
-      .select({ nickname: threadParticipants.nickname })
-      .from(threadParticipants)
-      .where(eq(threadParticipants.memoId, memoId));
-    await tx.insert(threadParticipants).values({
-      memoId,
-      userId,
-      nickname: pickNickname(new Set(taken.map((row) => row.nickname))),
-      isAuthor: false,
-      joinedAt: at,
-    });
-  }
-
-  /** 답장 알림: 원본 작성자와 대상 답장 작성자에게 저장합니다. 본인, 탈퇴자, 알림을 끈 사용자는 제외합니다. */
-  async function notifyReply(
-    tx: Database,
-    recipients: string[],
-    replierId: string,
-    memoId: string,
-    replyId: string,
-    at: Date,
-  ) {
-    const ids = [...new Set(recipients)].filter((id) => id !== replierId);
-    if (ids.length === 0) return;
-    const targets = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(inArray(users.id, ids), eq(users.notifyReplies, true), isNull(users.withdrawnAt)));
-    if (targets.length === 0) return;
-    await tx.insert(notifications).values(
-      targets.map((target) => ({
-        audience: 'user' as const,
-        recipientId: target.id,
-        type: 'reply_published',
-        memoId,
-        payload: { replyId },
-        createdAt: at,
-      })),
-    );
-  }
-
   async function isScrapped(userId: string, memoId: string) {
     const [row] = await db
       .select({ id: archiveItems.id })
@@ -358,6 +415,23 @@ export function createThreadService({ db, now, moderate }: Deps) {
       return { scrapped: false };
     },
 
+    /**
+     * 답장 삭제. 내가 쓴 답장만 지울 수 있고 위치 확인은 필요 없습니다.
+     * 다른 사람이 단 답장의 답장은 남겨 두기 위해 행을 지우지 않고 숨깁니다(hidden_at).
+     * 숨긴 답장은 목록·답장 수에서 빠지고, 그 답장에 달린 답장은 대상 요약이 "볼 수 없는 답장이에요."로 보입니다.
+     */
+    async deleteReply(userId: string, memoId: string, replyId: string): Promise<void> {
+      const [row] = await db
+        .select({ authorId: replies.authorId })
+        .from(replies)
+        .where(and(visibleReplies(memoId), eq(replies.id, replyId)));
+      if (!row) throw new ApiError(404, 'REPLY_NOT_FOUND', '답장을 찾을 수 없어요.');
+      if (row.authorId !== userId) {
+        throw new ApiError(403, 'FORBIDDEN', '내가 쓴 답장만 삭제할 수 있어요.');
+      }
+      await db.update(replies).set({ hiddenAt: now() }).where(eq(replies.id, replyId));
+    },
+
     /** 반응 켜기·끄기. 종류마다 따로 남기며 한 사람이 세 종류를 모두 남길 수 있습니다. */
     async setReaction(
       userId: string,
@@ -433,47 +507,16 @@ export function createThreadService({ db, now, moderate }: Deps) {
           let result: HttpResult;
 
           if (outcome.verdict === 'publish') {
-            // 동시에 들어온 답장이 연장을 덮어쓰지 않도록 메모 행을 잠급니다.
-            const [locked] = await tx
-              .select({
-                publishedAt: memos.publishedAt,
-                expiresAt: memos.expiresAt,
-                hiddenAt: memos.hiddenAt,
-                gridId: memos.gridId,
-              })
-              .from(memos)
-              .where(eq(memos.id, memoId))
-              .for('update');
-            const expiresAt =
-              locked && !locked.hiddenAt && locked.gridId
-                ? extendedExpiry(locked, decidedAt)
-                : null;
-            if (!expiresAt) throw gone();
+            const published = await publishReply(
+              tx,
+              { memoId, authorId: userId, parentReplyId: input.parentReplyId ?? null, body },
+              decidedAt,
+              { extend: true },
+            );
+            if (!published) throw gone();
+            const { replyId, expiresAt } = published;
 
-            await ensureParticipant(tx, memoId, userId, decidedAt);
-            const [reply] = await tx
-              .insert(replies)
-              .values({
-                memoId,
-                parentReplyId: input.parentReplyId ?? null,
-                authorId: userId,
-                body,
-                publishedAt: decidedAt,
-              })
-              .returning({ id: replies.id });
-            await tx.update(memos).set({ expiresAt }).where(eq(memos.id, memoId));
-
-            const recipients = [memo.authorId];
-            if (input.parentReplyId) {
-              const [target] = await tx
-                .select({ authorId: replies.authorId })
-                .from(replies)
-                .where(eq(replies.id, input.parentReplyId));
-              if (target) recipients.push(target.authorId);
-            }
-            await notifyReply(tx, recipients, userId, memoId, reply!.id, decidedAt);
-
-            const [row] = await selectReplies(tx).where(eq(replies.id, reply!.id));
+            const [row] = await selectReplies(tx).where(eq(replies.id, replyId));
             result = {
               status: 201,
               body: {

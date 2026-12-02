@@ -20,6 +20,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
     "question": "pnpm --filter @echo/api question",
+    "review": "pnpm --filter @echo/api review",
     "seed:memos": "pnpm --filter @echo/api seed:memos"
   },
   "devDependencies": {
