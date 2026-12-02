@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,10 +15,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/close-button';
 import { PrimaryButton } from '@/components/settings';
 import { SheetHandle } from '@/components/sheet-handle';
 import { SheetKeyboardAvoider } from '@/components/sheet-keyboard-avoider';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { useCurrentLocation } from '@/hooks/use-current-location';
 import { useSession } from '@/hooks/use-session';
 import { useSubmission } from '@/hooks/use-submission';
@@ -176,14 +177,7 @@ export default function ComposeScreen() {
       <SheetHandle />
       <SheetKeyboardAvoider>
         <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            onPress={close}
-            style={styles.close}
-          >
-            <X size={22} color={Palette.text} strokeWidth={2} />
-          </Pressable>
+          <CloseButton onPress={close} />
         </View>
 
         <ScrollView
@@ -217,8 +211,8 @@ export default function ComposeScreen() {
             <View
               style={[
                 styles.dot,
-                questionId && { backgroundColor: Palette.question },
-                !locationReady && { backgroundColor: Palette.error },
+                questionId && { backgroundColor: Color.bg.question },
+                !locationReady && { backgroundColor: Color.bg.criticalSolid },
               ]}
             />
             <Text style={styles.chipText}>
@@ -246,7 +240,7 @@ export default function ComposeScreen() {
               value={text}
               onChangeText={onChangeText}
               placeholder="이 장소에 남기고 싶은 이야기를 적어 주세요"
-              placeholderTextColor={Palette.textSecondary}
+              placeholderTextColor={Color.fg.neutralMuted}
               multiline
               autoFocus
               editable={!busy}
@@ -270,7 +264,7 @@ export default function ComposeScreen() {
               value={scrapAllowed}
               onValueChange={setScrapAllowed}
               disabled={busy}
-              trackColor={{ true: Palette.green }}
+              trackColor={{ true: Color.bg.brandSolid }}
               accessibilityLabel="스크랩 허용"
             />
           </View>
@@ -296,7 +290,7 @@ export default function ComposeScreen() {
               accessibilityState={{ disabled: true, busy: true }}
               accessibilityLabel="게시하는 중"
             >
-              <ActivityIndicator size="small" color={Palette.textOnPrimary} />
+              <ActivityIndicator size="small" color={Color.fg.onSolid} />
               <Text style={styles.postingLabel}>게시하는 중</Text>
             </View>
           ) : (
@@ -321,91 +315,111 @@ function placeLabel(status: string, accuracy: number | null) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background },
+  container: { flex: 1, backgroundColor: Color.bg.layerBasement },
   flex: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 12 },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Palette.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+  header: { paddingHorizontal: Space.x5, paddingTop: Space.x3 },
+  content: {
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x5,
+    paddingBottom: Space.x6,
+    gap: Space.x3_5,
   },
-  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 14 },
-  title: { fontFamily: Fonts.semiBold, fontSize: 26, lineHeight: 34, color: Palette.text },
-  questionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.title,
+    lineHeight: 34,
+    color: Color.fg.neutral,
+  },
+  questionLabel: { flexDirection: 'row', alignItems: 'center', gap: Space.x1_5 },
   questionMark: {
     width: 22,
     height: 22,
-    borderRadius: 11,
-    backgroundColor: Palette.question,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.question,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  questionMarkText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.questionText },
-  questionLabelText: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textSecondary },
+  questionMarkText: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.caption1,
+    color: Color.fg.question,
+  },
+  questionLabelText: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.label1,
+    color: Color.fg.neutralMuted,
+  },
   chip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: Palette.surface,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: Space.x1_5,
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x3,
+    paddingVertical: Space.x1_5,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Palette.green },
-  chipText: { fontFamily: Fonts.regular, fontSize: 13, color: Palette.textSecondary },
-  card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 10 },
-  body: { fontFamily: Fonts.regular, fontSize: 15, color: Palette.text },
+  dot: { width: 8, height: 8, borderRadius: Radius.full, backgroundColor: Color.bg.brandSolid },
+  chipText: { fontFamily: Fonts.regular, ...Typography.label2, color: Color.fg.neutralMuted },
+  card: {
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    padding: Space.x5,
+    gap: Space.x2_5,
+  },
+  body: { fontFamily: Fonts.regular, ...Typography.body2, color: Color.fg.neutral },
   input: {
     // 키보드가 올라와도 스크랩 허용이 보이도록 줄임 (150 → 100, 2026-11-27 요청). 100자는 약 4줄이라 들어갑니다.
     minHeight: 100,
     fontFamily: Fonts.regular,
-    fontSize: 16,
-    lineHeight: 24,
-    color: Palette.text,
+    ...Typography.body1,
+    lineHeight: 26,
+    color: Color.fg.neutral,
     textAlignVertical: 'top',
     padding: 0,
   },
   counter: {
     alignSelf: 'flex-end',
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    color: Color.fg.neutralMuted,
   },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  toggleText: { flex: 1, gap: 2 },
-  toggleTitle: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.text },
-  small: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: Palette.textSecondary },
-  warning: { color: Palette.error },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Space.x4 },
+  toggleText: { flex: 1, gap: Space.x0_5 },
+  toggleTitle: { fontFamily: Fonts.semiBold, ...Typography.body2, color: Color.fg.neutral },
+  small: {
+    fontFamily: Fonts.regular,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
+  },
+  warning: { color: Color.fg.critical },
   smallButton: {
     alignSelf: 'flex-start',
-    backgroundColor: Palette.primary,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    backgroundColor: Color.bg.neutralSolid,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x4,
+    paddingVertical: Space.x2,
   },
-  smallButtonLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
-  footer: { paddingHorizontal: 20, paddingBottom: 8, gap: 14 },
+  smallButtonLabel: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.onSolid },
+  footer: { paddingHorizontal: Space.x5, paddingBottom: Space.x2, gap: Space.x3_5 },
   dimmed: { opacity: 0.6 },
   // 피그마 「메모 작성 - 게시하는 중 (v2)」: 회색 알약 + 로딩
   posting: {
     height: 56,
-    borderRadius: 999,
-    backgroundColor: Palette.textSecondary,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralSolidMuted,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: Space.x2,
   },
-  postingLabel: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.textOnPrimary },
+  postingLabel: { fontFamily: Fonts.semiBold, ...Typography.body1, color: Color.fg.onSolid },
   footnote: {
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
     textAlign: 'center',
   },
 });

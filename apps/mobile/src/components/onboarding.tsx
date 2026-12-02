@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton, TextButton } from '@/components/settings';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Space, Typography } from '@/constants/theme';
 
 /** 시작하기 권한 안내 화면 틀 (피그마 「위치 권한 안내」「알림 권한 안내」): 그림 + 제목 + 설명, 아래 버튼 두 개 */
 export function PermissionIntro({
@@ -40,22 +40,22 @@ export function PermissionIntro({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background, paddingHorizontal: 24 },
+  screen: { flex: 1, backgroundColor: Color.bg.layerBasement, paddingHorizontal: Space.x6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 56 },
-  text: { alignItems: 'center', gap: 12 },
+  text: { alignItems: 'center', gap: Space.x3 },
   title: {
     fontFamily: Fonts.semiBold,
-    fontSize: 30,
+    ...Typography.display,
     lineHeight: 38,
-    color: Palette.text,
+    color: Color.fg.neutral,
     textAlign: 'center',
   },
   description: {
     fontFamily: Fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Palette.textSecondary,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutralMuted,
     textAlign: 'center',
   },
-  actions: { gap: 8, paddingBottom: 8 },
+  actions: { gap: Space.x2, paddingBottom: Space.x2 },
 });

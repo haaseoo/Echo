@@ -1,10 +1,12 @@
-import { Bell, Check, CircleAlert, MapPin, MessageCircle, X } from 'lucide-react-native';
+import { Bell, Bookmark, Check, CircleAlert, MapPin, MessageCircle } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Palette } from '@/constants/theme';
+import { CloseButton } from '@/components/close-button';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 
 const ICONS = {
   bell: Bell,
+  bookmark: Bookmark,
   check: Check,
   alert: CircleAlert,
   pin: MapPin,
@@ -41,7 +43,11 @@ export function MapToast({
     <View style={styles.card} accessibilityLiveRegion="polite">
       <View style={styles.row}>
         <View style={[styles.icon, alert && styles.iconAlert]}>
-          <Icon size={18} color={alert ? Palette.danger : Palette.green} strokeWidth={2.2} />
+          <Icon
+            size={18}
+            color={alert ? Color.fg.critical : Color.fg.brandVivid}
+            strokeWidth={2.2}
+          />
         </View>
         <View style={styles.text}>
           <Text style={[styles.title, emphasis && styles.titleEmphasis]}>{title}</Text>
@@ -52,16 +58,7 @@ export function MapToast({
             <Text style={styles.actionLabel}>{action.label}</Text>
           </Pressable>
         )}
-        {onClose && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            onPress={onClose}
-            hitSlop={10}
-          >
-            <X size={18} color={Palette.textSecondary} strokeWidth={2} />
-          </Pressable>
-        )}
+        {onClose && <CloseButton variant="card" onPress={onClose} />}
       </View>
       {wideAction && (
         <Pressable
@@ -78,44 +75,48 @@ export function MapToast({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Palette.surface,
-    borderRadius: 22,
-    padding: 16,
-    gap: 12,
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.floatingCard,
+    padding: Space.x4,
+    gap: Space.x3,
     elevation: 3,
     shadowColor: '#000000',
     shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Space.x3 },
   icon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: Palette.brandSoft,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.brandWeak,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
   },
-  iconAlert: { backgroundColor: Palette.dangerSoft },
-  text: { flex: 1, gap: 2 },
-  title: { fontFamily: Fonts.semiBold, fontSize: 15, lineHeight: 22, color: Palette.text },
-  titleEmphasis: { fontSize: 16 },
+  iconAlert: { backgroundColor: Color.bg.criticalWeak },
+  text: { flex: 1, gap: Space.x0_5 },
+  title: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.body2,
+    lineHeight: 23,
+    color: Color.fg.neutral,
+  },
+  titleEmphasis: { ...Typography.body1 },
   description: {
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
   },
   action: {
     height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: Palette.primary,
+    paddingHorizontal: Space.x3_5,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralSolid,
     alignItems: 'center',
     justifyContent: 'center',
   },
   wide: { alignSelf: 'stretch' },
-  actionLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
+  actionLabel: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.onSolid },
 });

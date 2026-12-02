@@ -1,18 +1,17 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { Bell, Navigation, Pencil } from 'lucide-react-native';
 import { cellOf, parseGridId } from '@echo/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoMap, type EchoMapHandle } from '@/components/echo-map';
 import { GlassSurface } from '@/components/glass-surface';
 import { MapToast } from '@/components/map-toast';
-import { QuestionCard } from '@/components/question-card';
 import { ServerStatus } from '@/components/server-status';
-import { SubmissionBanner } from '@/components/submission-banner';
+import { isSubmissionBannerShown, SubmissionBanner } from '@/components/submission-banner';
 import logo from '@/assets/images/logo.png';
-import { Fonts, Palette, Spacing } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { useCurrentLocation } from '@/hooks/use-current-location';
 import { useNearbyMemos } from '@/hooks/use-nearby-memos';
 import { useSession } from '@/hooks/use-session';
@@ -27,6 +26,7 @@ import {
   type MapBounds,
 } from '@/lib/grid-overlay';
 import type { MemoPin } from '@/lib/map-bridge';
+import { questionStore } from '@/lib/question-store';
 
 const NOTICE_DURATION_MS = 2500;
 
@@ -41,22 +41,40 @@ export default function MapScreen() {
   const session = useSession();
   const { status, location, retry } = useCurrentLocation();
   const { cells, questions, loaded } = useNearbyMemos(location, session);
-  // 물음표 핀: 누른 질문, 또는 내가 있는 칸의 질문을 카드로 보여 줍니다. 닫으면 그 질문은 다시 띄우지 않습니다.
-  const [pickedQuestion, setPickedQuestion] = useState<string | null>(null);
-  const [dismissedQuestion, setDismissedQuestion] = useState<string | null>(null);
   const questionPins = useMemo(
     () => questions.map((question) => ({ ...question.center, accessible: question.accessible })),
     [questions],
   );
-  const shownQuestion =
-    questions.find((question) => question.id === pickedQuestion) ??
-    questions.find((question) => question.accessible && question.id !== dismissedQuestion) ??
-    null;
   const submission = useSubmission();
+  const locationProblem = status === 'denied' || status === 'unavailable';
+  const bannerShown = isSubmissionBannerShown(submission);
   const [range, setRange] = useState<CellRange | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // "근처에 남은 메아리가 없어요"를 닫으면 이번 실행 동안 다시 띄우지 않습니다.
+  // "근처에 남은 메아리가 없어요"를 닫거나 다른 카드로 바뀌면 이번 실행 동안 다시 띄우지 않습니다.
   const [emptyDismissed, setEmptyDismissed] = useState(false);
+
+  // 지도 위 안내 카드는 한 번에 하나입니다. 새 카드가 열리면 앞의 카드는 가려지는 게 아니라 닫히고,
+  // 카드를 닫으면 그 뒤에 있던 카드가 다시 나오지 않습니다.
+  const closeCards = useCallback(() => {
+    setNotice(null);
+    setEmptyDismissed(true);
+  }, []);
+  const showNotice = (next: Notice) => {
+    closeCards();
+    setNotice(next);
+  };
+  // 물음표 핀은 지도 위 카드 대신 아래에서 올라오는 질문 시트로 엽니다. 떠 있던 안내 카드는 닫습니다.
+  const openQuestion = (index: number) => {
+    const question = questions[index];
+    if (!question) return;
+    closeCards();
+    questionStore.set(question);
+    router.push({ pathname: '/question', params: { id: question.id } });
+  };
+  // 게시 안내가 뜨면 그 전 카드는 닫습니다.
+  useEffect(() => {
+    if (bannerShown) closeCards();
+  }, [bannerShown, closeCards]);
 
   // 작성 시트를 닫고 기다리던 메모가 보류·차단되면 결과 시트를 띄웁니다 (푸시 알림을 붙이기 전까지).
   // 첫 메모가 공개되면 알림 요청 시트를 띄웁니다 (피그마 「첫 메모 게시 후 - 알림 요청」).
@@ -128,7 +146,7 @@ export default function MapScreen() {
     if (!pin) return;
     if (pin.accessible) router.push('/cell');
     else
-      setNotice({
+      showNotice({
         icon: 'pin',
         title: '가까이 가면 볼 수 있어요',
         description: '이 칸 근처로 가면 메모를 열 수 있어요.',
@@ -145,7 +163,7 @@ export default function MapScreen() {
         onPinPress={onPinPress}
         onViewportChange={onViewportChange}
         questions={questionPins}
-        onQuestionPress={(index) => setPickedQuestion(questions[index]?.id ?? null)}
+        onQuestionPress={openQuestion}
       />
 
       <SafeAreaView edges={['top']} style={styles.overlay}>
@@ -160,10 +178,11 @@ export default function MapScreen() {
           </GlassSurface>
           {/* 알림 세부 화면은 아직 없어 아이콘만 둡니다. 화면이 생기면 Pressable로 감싸 연결합니다. */}
           <GlassSurface style={styles.circle}>
-            <Bell size={20} color={Palette.text} strokeWidth={2} accessibilityLabel="알림" />
+            <Bell size={20} color={Color.fg.neutral} strokeWidth={2} accessibilityLabel="알림" />
           </GlassSurface>
         </View>
         <View style={styles.cards} pointerEvents="box-none">
+          {/* 카드는 한 번에 하나만. 위치 문제와 게시 안내는 늘 맨 앞이고, 나머지는 마지막에 연 카드만 남습니다. */}
           {status === 'denied' && (
             <MapToast
               icon="pin"
@@ -180,15 +199,18 @@ export default function MapScreen() {
               wideAction={{ label: '다시 확인', onPress: retry }}
             />
           )}
-          <SubmissionBanner />
-          {notice && (
-            <MapToast icon={notice.icon} title={notice.title} description={notice.description} />
+          {!locationProblem && <SubmissionBanner />}
+          {!locationProblem && !bannerShown && notice && (
+            <MapToast
+              icon={notice.icon}
+              title={notice.title}
+              description={notice.description}
+              onClose={closeCards}
+            />
           )}
           {status === 'granted' &&
             loaded &&
             cells.length === 0 &&
-            // 물음표 핀은 멀리 있는 것도 내려오므로, 지금 띄운 질문 카드가 없을 때만 봅니다.
-            !shownQuestion &&
             !submission &&
             !notice &&
             !emptyDismissed && (
@@ -196,31 +218,9 @@ export default function MapScreen() {
                 icon="message"
                 title="근처에 남은 메아리가 없어요"
                 description="이 장소의 첫 메모를 남겨 보세요."
-                onClose={() => setEmptyDismissed(true)}
+                onClose={closeCards}
               />
             )}
-          {/* 안내 카드가 있으면 그 아래, 없으면 로고 바로 아래에 이 장소의 질문 */}
-          {shownQuestion && (
-            <View pointerEvents="box-none">
-              <QuestionCard
-                question={shownQuestion}
-                onAnswer={() =>
-                  router.push({
-                    pathname: '/compose',
-                    params: {
-                      questionId: shownQuestion.id,
-                      place: shownQuestion.placeName,
-                      question: shownQuestion.body,
-                    },
-                  })
-                }
-                onClose={() => {
-                  setPickedQuestion(null);
-                  setDismissedQuestion(shownQuestion.id);
-                }}
-              />
-            </View>
-          )}
         </View>
         {/* 개발 중 서버 상태 표시는 안내 카드 아래에 둡니다 (안내 위치에 영향 없게) */}
         {__DEV__ && <ServerStatus />}
@@ -232,7 +232,7 @@ export default function MapScreen() {
           onPress={() => router.push('/compose')}
           style={styles.compose}
         >
-          <Pencil size={18} color={Palette.textOnPrimary} strokeWidth={2} />
+          <Pencil size={18} color={Color.fg.onSolid} strokeWidth={2} />
           <Text style={styles.composeLabel}>메모 남기기</Text>
         </Pressable>
       )}
@@ -247,8 +247,8 @@ export default function MapScreen() {
           <GlassSurface interactive style={styles.circle}>
             <Navigation
               size={18}
-              color={Palette.green}
-              fill={Palette.green}
+              color={Color.fg.brandVivid}
+              fill={Color.bg.brandSolid}
               strokeWidth={2}
               style={styles.recenterIcon}
             />
@@ -266,22 +266,22 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    gap: Spacing.two,
+    gap: Space.x2,
     // 피그마: 로고 왼쪽 22, 알림 오른쪽 26, 상태 표시줄 아래 4
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    paddingBottom: Spacing.three,
+    paddingHorizontal: Space.x6,
+    paddingTop: Space.x1,
+    paddingBottom: Space.x4,
     pointerEvents: 'box-none',
   },
   // 상단 줄(echo. 로고) 아래 20 (overlay gap 8 + 12)
-  cards: { marginTop: 12, gap: Spacing.two },
+  cards: { marginTop: Space.x3, gap: Space.x2 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   // 상단 로고·알림은 Liquid Glass (components/glass-surface.tsx).
   // 로고 이미지(60) 양옆에 같은 여백 18을 두어 알약 크기를 정합니다 (피그마 「로고」 96×44).
   logoPill: {
-    paddingHorizontal: 18,
+    paddingHorizontal: Space.x4_5,
     height: 44,
-    borderRadius: 22,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   circle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -299,21 +299,21 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Space.x2,
     // iOS 탭 바가 지도 위에 떠 있으므로 내 위치 버튼과 같은 줄·같은 높이(44)로 둡니다 (2026-11-27 요청).
     bottom: 104,
     height: 44,
-    paddingHorizontal: 20,
+    paddingHorizontal: Space.x5,
     justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: Palette.primary,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralSolid,
     elevation: 2,
     shadowColor: '#000000',
     shadowOpacity: 0.12,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
-  composeLabel: { color: '#FFFFFF', fontFamily: Fonts.semiBold, fontSize: 16 },
+  composeLabel: { color: '#FFFFFF', fontFamily: Fonts.semiBold, ...Typography.body1 },
   // 애플 지도처럼 작은 Liquid Glass 원에 채운 화살표 (2026-11-27 요청). 알림 버튼, 메모 남기기
   // 버튼과 같은 44 높이로 한 줄에 둡니다.
   recenter: {
@@ -321,8 +321,8 @@ const styles = StyleSheet.create({
     right: 24,
     // iOS 탭 바가 지도 위에 떠 있으므로 그 위에 둡니다.
     bottom: 104,
-    borderRadius: 22,
+    borderRadius: Radius.full,
   },
   // 화살표 모양이 오른쪽 위로 치우쳐 보여 살짝 내립니다.
-  recenterIcon: { marginTop: 2, marginRight: 2 },
+  recenterIcon: { marginTop: Space.x0_5, marginRight: Space.x0_5 },
 });

@@ -4,7 +4,7 @@ import { MapPin } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { PermissionIntro } from '@/components/onboarding';
-import { Palette } from '@/constants/theme';
+import { Color, Space } from '@/constants/theme';
 
 /** 시작하기 - 위치 권한 안내. 시스템 팝업 전에 이유를 먼저 보여 줍니다. */
 export default function LocationPermissionScreen() {
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 3,
     borderBottomRightRadius: 16,
   },
-  grid: { width: 153, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: 47, height: 47, borderRadius: 10, backgroundColor: Palette.divider },
-  mine: { backgroundColor: Palette.green, alignItems: 'center', justifyContent: 'center' },
+  grid: { width: 153, flexDirection: 'row', flexWrap: 'wrap', gap: Space.x1_5 },
+  cell: { width: 47, height: 47, borderRadius: 10, backgroundColor: Color.stroke.neutral },
+  mine: { backgroundColor: Color.bg.brandSolid, alignItems: 'center', justifyContent: 'center' },
 });

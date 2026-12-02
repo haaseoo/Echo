@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Space, Typography } from '@/constants/theme';
 import { REACTION_LABELS, REACTION_MOTIONS } from '@/lib/reactions';
 
 const ICONS: Record<ReactionKind, LucideIcon> = {
@@ -71,7 +71,7 @@ export function ReactionButton({ kind, count, selected, onPress }: Props) {
     onPress();
   };
 
-  const color = selected ? Palette.textOnPrimary : Palette.text;
+  const color = selected ? Color.fg.onSolid : Color.fg.neutral;
   return (
     <Pressable
       accessibilityRole="button"
@@ -96,13 +96,13 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.x1_5,
     height: HEIGHT,
-    paddingHorizontal: 12,
+    paddingHorizontal: Space.x3,
     borderRadius: HEIGHT / 2,
-    backgroundColor: Palette.subtle,
+    backgroundColor: Color.bg.neutralWeak,
   },
-  selected: { backgroundColor: Palette.primary },
+  selected: { backgroundColor: Color.bg.neutralSolid },
   /** 버튼 바깥 2px 간격의 테두리. 밝은 바탕 위에서 짙은 그린 글자색이라 대비가 충분합니다. */
   focusRing: {
     position: 'absolute',
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     right: -4,
     borderRadius: HEIGHT / 2 + 4,
     borderWidth: 2,
-    borderColor: Palette.textBrand,
+    borderColor: Color.stroke.brandStrong,
   },
   /**
    * 숫자가 바뀌어도 버튼 폭이 그대로이도록 숫자 폭을 고정하고(tabular-nums) 두 자리만큼 자리를 둡니다.
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
    */
   count: {
     fontFamily: Fonts.semiBold,
-    fontSize: 14,
+    ...Typography.label1,
     fontVariant: ['tabular-nums'],
     minWidth: 18,
     textAlign: 'center',

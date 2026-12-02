@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Color, Radius, Space } from '@/constants/theme';
 
 /**
  * 아래로 밀어 닫을 수 있는 시트 맨 위의 손잡이 막대 (피그마 「손잡이」 36×5).
@@ -13,6 +14,11 @@ export function SheetHandle() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingTop: 8 },
-  bar: { width: 36, height: 5, borderRadius: 3, backgroundColor: '#C7C7C7' },
+  wrap: { alignItems: 'center', paddingTop: Space.x2 },
+  bar: {
+    width: 36,
+    height: 5,
+    borderRadius: Radius.full,
+    backgroundColor: Color.stroke.neutralStrong,
+  },
 });

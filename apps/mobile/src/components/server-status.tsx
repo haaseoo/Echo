@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { useServerHealth } from '@/hooks/use-server-health';
 import { API_URL } from '@/lib/api';
 
@@ -19,7 +19,9 @@ export function ServerStatus() {
 
   return (
     <View style={styles.pill}>
-      <View style={[styles.dot, { backgroundColor: healthy ? Colors.brand : Colors.accent }]} />
+      <View
+        style={[styles.dot, { backgroundColor: healthy ? Color.bg.brandSolid : Color.fg.critical }]}
+      />
       <Text style={styles.text} numberOfLines={1}>
         {label} · {API_URL.replace(/^https?:\/\//, '')}
       </Text>
@@ -32,12 +34,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
+    gap: Space.x1_5,
+    paddingHorizontal: Space.x2,
+    paddingVertical: Space.x1,
+    borderRadius: Radius.full,
     backgroundColor: 'rgba(255,255,255,0.8)',
   },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  text: { fontFamily: Fonts.regular, fontSize: 11, color: Palette.textSecondary },
+  dot: { width: 6, height: 6, borderRadius: Radius.full },
+  text: { fontFamily: Fonts.regular, ...Typography.caption2, color: Color.fg.neutralMuted },
 });

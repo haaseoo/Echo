@@ -8,6 +8,15 @@ import { submissions } from '@/lib/api';
 /** 공개 토스트를 보여 주는 시간 (피그마 「게시 흐름 (v2)」: 2~3초) */
 const PUBLISHED_VISIBLE_MS = 3000;
 
+/** 지도에 게시 안내 카드가 떠 있는지. 지도는 카드를 한 번에 하나만 띄우므로 다른 카드를 가릴 때 씁니다. */
+export function isSubmissionBannerShown(submission: ReturnType<typeof useSubmission>): boolean {
+  if (!submission) return false;
+  if (submission.status === 'published') return true;
+  return (
+    (submission.status === 'sending' || submission.status === 'failed') && submission.background
+  );
+}
+
 /**
  * 지도 위에 내 메모 게시 결과를 안내합니다 (피그마 「게시 완료 - 지도 + 토스트」「게시 - 확인이 길어질 때」).
  * 작성 시트에서 기다리는 동안은 시트가 안내하므로 지도에는 띄우지 않습니다.

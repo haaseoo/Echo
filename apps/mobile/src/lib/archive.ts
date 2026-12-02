@@ -60,6 +60,22 @@ export function footerLabel(item: ArchiveItem, now: Date): string {
   return item.editInReview ? `고친 내용 확인 중 · ${counts}` : counts;
 }
 
+/** 전국 지도에서 장소를 묶는 이름. 장소를 찾지 못한 메모는 한데 모읍니다. */
+export function placeLabel(item: ArchiveItem): string {
+  return item.placeName ?? '알 수 없는 곳';
+}
+
+/** 전국 지도에서 고른 장소의 메모 (지도와 같은 기준: 검토 중 제외), 순서는 그대로 */
+export function itemsInPlace(
+  items: readonly ArchiveItem[],
+  region: ArchiveRegion,
+  place: string,
+): ArchiveItem[] {
+  return items.filter(
+    (item) => item.status !== 'review' && item.region === region && placeLabel(item) === place,
+  );
+}
+
 /** 전국 지도용: 공개된 내 메모를 시·도별, 시·군·구별로 셉니다 (검토 중 제외). */
 export function summarizeRegions(items: readonly ArchiveItem[]): RegionSummary[] {
   const regions = new Map<ArchiveRegion, Map<string, DistrictSummary>>();
@@ -67,7 +83,7 @@ export function summarizeRegions(items: readonly ArchiveItem[]): RegionSummary[]
     if (item.status === 'review' || !item.region) continue;
     const districts = regions.get(item.region) ?? new Map<string, DistrictSummary>();
     regions.set(item.region, districts);
-    const name = item.placeName ?? '알 수 없는 곳';
+    const name = placeLabel(item);
     const district = districts.get(name) ?? { name, count: 0, lastAt: item.date };
     district.count += 1;
     if (item.date > district.lastAt) district.lastAt = item.date;

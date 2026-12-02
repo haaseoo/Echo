@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 
 /** 강조가 유지되는 시간. 끝나면 평소 배지로 돌아갑니다. */
 const HIGHLIGHT_MS = 2600;
@@ -62,27 +62,27 @@ export function RemainBadge({ label, highlightKey }: { label: string; highlightK
 }
 
 const styles = StyleSheet.create({
-  slot: { alignItems: 'center', justifyContent: 'center', padding: 6, margin: -6 },
+  slot: { alignItems: 'center', justifyContent: 'center', padding: Space.x1_5, margin: -6 },
   ring: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     borderWidth: 1.5,
     borderColor: 'rgba(0, 164, 102, 0.35)',
   },
   pill: {
-    backgroundColor: Palette.brandSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: Color.bg.brandWeak,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x2_5,
+    paddingVertical: Space.x1,
     overflow: 'hidden',
   },
   green: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: Palette.green,
+    backgroundColor: Color.bg.brandSolid,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { fontFamily: Fonts.semiBold, fontSize: 12, lineHeight: 16 },
-  textSoft: { color: Palette.textBrand },
-  textOn: { color: Palette.textOnPrimary },
+  text: { fontFamily: Fonts.semiBold, ...Typography.caption1, lineHeight: 19 },
+  textSoft: { color: Color.fg.brand },
+  textOn: { color: Color.fg.onSolid },
 });

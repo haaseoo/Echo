@@ -9,7 +9,7 @@ import {
   SettingsScreen,
   settingsText,
 } from '@/components/settings';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Space, Typography } from '@/constants/theme';
 import { api } from '@/lib/api';
 
 /** 회원 탈퇴. 즉시 로그아웃되고 계정은 30일 보관 후 삭제됩니다 (mvp-policies "인증과 계정"). */
@@ -17,7 +17,7 @@ export default function WithdrawScreen() {
   const [agreed, setAgreed] = useState(false);
   const [sending, setSending] = useState(false);
   // 피그마 「회원 탈퇴 - 체크 전/후」: 확인 전에는 회색 체크, 확인하면 빨간 체크·상자·버튼
-  const checkColor = agreed ? Palette.danger : Palette.textSecondary;
+  const checkColor = agreed ? Color.fg.critical : Color.fg.neutralMuted;
 
   const withdraw = () =>
     Alert.alert('정말 탈퇴할까요?', '30일 안에 다시 로그인하면 되살릴 수 있어요.', [
@@ -78,17 +78,22 @@ export default function WithdrawScreen() {
 }
 
 const styles = StyleSheet.create({
-  agree: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  agree: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.x2_5,
+    paddingVertical: Space.x1_5,
+  },
   box: {
     width: 24,
     height: 24,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: Palette.divider,
-    backgroundColor: Palette.surface,
+    borderColor: Color.stroke.neutral,
+    backgroundColor: Color.bg.layerDefault,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxOn: { backgroundColor: Palette.danger, borderColor: Palette.danger },
-  agreeText: { fontFamily: Fonts.regular, fontSize: 16, color: Palette.text },
+  boxOn: { backgroundColor: Color.bg.criticalSolid, borderColor: Color.stroke.critical },
+  agreeText: { fontFamily: Fonts.regular, ...Typography.body1, color: Color.fg.neutral },
 });

@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Color, Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { GridOverlay, MapBounds } from '@/lib/grid-overlay';
 import {
@@ -146,14 +146,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.two,
-    padding: Spacing.four,
+    gap: Space.x2,
+    padding: Space.x6,
   },
   retry: {
-    backgroundColor: Colors.brand,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    backgroundColor: Color.bg.brandSolid,
+    borderRadius: Radius.r2,
+    paddingHorizontal: Space.x4,
+    paddingVertical: Space.x2,
   },
   retryLabel: { color: '#FFFFFF', fontWeight: '600' },
 });

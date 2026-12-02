@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Ban, Bell, X } from 'lucide-react-native';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ban, Bell } from 'lucide-react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/close-button';
 import { PrimaryButton, TextButton } from '@/components/settings';
 import { SheetHandle } from '@/components/sheet-handle';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { useSubmission } from '@/hooks/use-submission';
 import { submissions } from '@/lib/api';
 import { CATEGORY_DETAILS } from '@/lib/memo-messages';
@@ -29,7 +30,7 @@ export default function SubmissionResultScreen() {
     // 이미 닫힌 결과로 들어온 경우
     return (
       <SafeAreaView style={styles.screen}>
-        <CloseButton onPress={() => router.back()} />
+        <SheetHeader onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -41,13 +42,13 @@ export default function SubmissionResultScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <CloseButton onPress={close} />
+      <SheetHeader onPress={close} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.icon, blocked ? styles.iconBlocked : styles.iconHeld]}>
           {blocked ? (
-            <Ban size={26} color={Palette.danger} strokeWidth={2.2} />
+            <Ban size={26} color={Color.fg.critical} strokeWidth={2.2} />
           ) : (
-            <Bell size={30} color={Palette.text} strokeWidth={1.8} />
+            <Bell size={30} color={Color.fg.neutral} strokeWidth={1.8} />
           )}
         </View>
         <Text style={styles.title} accessibilityRole="header">
@@ -93,61 +94,67 @@ export default function SubmissionResultScreen() {
   );
 }
 
-function CloseButton({ onPress }: { onPress: () => void }) {
+function SheetHeader({ onPress }: { onPress: () => void }) {
   return (
     <View style={styles.header}>
       <SheetHandle />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="닫기"
-        onPress={onPress}
-        style={styles.close}
-      >
-        <X size={22} color={Palette.text} strokeWidth={2} />
-      </Pressable>
+      <CloseButton onPress={onPress} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  header: { paddingHorizontal: 20, paddingTop: 12 },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Palette.surface,
+  screen: { flex: 1, backgroundColor: Color.bg.layerBasement },
+  header: { paddingHorizontal: Space.x5, paddingTop: Space.x3 },
+  content: {
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x5,
+    paddingBottom: Space.x6,
+    gap: Space.x4,
+  },
+  icon: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 16 },
-  icon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  iconHeld: { backgroundColor: Palette.divider },
-  iconBlocked: { backgroundColor: Palette.dangerSoft },
+  iconHeld: { backgroundColor: Color.stroke.neutral },
+  iconBlocked: { backgroundColor: Color.bg.criticalWeak },
   title: {
     fontFamily: Fonts.semiBold,
-    fontSize: 26,
+    ...Typography.title,
     lineHeight: 34,
     letterSpacing: -0.52,
-    color: Palette.text,
+    color: Color.fg.neutral,
   },
   description: {
     fontFamily: Fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Palette.textSecondary,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutralMuted,
   },
   card: {
-    backgroundColor: Palette.surface,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 6,
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    paddingHorizontal: Space.x5,
+    paddingVertical: Space.x4_5,
+    gap: Space.x1_5,
   },
-  reasonLabel: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.danger },
-  reasonTitle: { fontFamily: Fonts.semiBold, fontSize: 16, lineHeight: 22, color: Palette.text },
-  preview: { gap: 12, marginTop: 4 },
-  previewMeta: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textSecondary },
-  previewBody: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
-  footer: { paddingHorizontal: 20, paddingBottom: 8, gap: 8 },
+  reasonLabel: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.critical },
+  reasonTitle: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.body1,
+    lineHeight: 23,
+    color: Color.fg.neutral,
+  },
+  preview: { gap: Space.x3, marginTop: Space.x1 },
+  previewMeta: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.neutralMuted },
+  previewBody: {
+    fontFamily: Fonts.regular,
+    ...Typography.body1,
+    lineHeight: 26,
+    color: Color.fg.neutral,
+  },
+  footer: { paddingHorizontal: Space.x5, paddingBottom: Space.x2, gap: Space.x2 },
 });

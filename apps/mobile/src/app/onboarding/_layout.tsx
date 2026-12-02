@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { Palette } from '@/constants/theme';
+import { Color } from '@/constants/theme';
 
 /**
  * 시작하기 묶음: 로그인 → 위치 권한 안내. 알림 권한은 첫 메모 게시 후 시트로 묻습니다.
@@ -14,7 +14,7 @@ export default function OnboardingLayout() {
         animation: 'fade',
         animationDuration: 350,
         gestureEnabled: false,
-        contentStyle: { backgroundColor: Palette.background },
+        contentStyle: { backgroundColor: Color.bg.layerBasement },
       }}
     />
   );

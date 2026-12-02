@@ -4,7 +4,7 @@ import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import logo from '@/assets/images/logo.png';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { api, ApiRequestError } from '@/lib/api';
 import { clearKakaoSession, getKakaoAccessToken, KakaoNotConfiguredError } from '@/lib/kakao-login';
 import { clearNaverSession, getNaverAccessToken, NaverNotConfiguredError } from '@/lib/naver-login';
@@ -123,7 +123,7 @@ export default function LoginScreen() {
             accessibilityRole="button"
             disabled={busy}
             onPress={() => void devLogin()}
-            style={[styles.social, { backgroundColor: Palette.primary }]}
+            style={[styles.social, { backgroundColor: Color.bg.neutralSolid }]}
           >
             <Text style={[styles.socialLabel, { color: '#FFFFFF' }]}>
               {busy ? '들어가는 중…' : '개발용 계정으로 계속하기'}
@@ -154,36 +154,36 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background, paddingHorizontal: 24 },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  screen: { flex: 1, backgroundColor: Color.bg.layerBasement, paddingHorizontal: Space.x6 },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Space.x4 },
   // assets/images/logo.png 비율(887×282)
-  logo: { width: 132, height: 42, marginBottom: 8 },
+  logo: { width: 132, height: 42, marginBottom: Space.x2 },
   title: {
     fontFamily: Fonts.semiBold,
-    fontSize: 30,
+    ...Typography.display,
     lineHeight: 38,
-    color: Palette.text,
+    color: Color.fg.neutral,
     textAlign: 'center',
   },
   description: {
     fontFamily: Fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Palette.textSecondary,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutralMuted,
     textAlign: 'center',
   },
-  actions: { gap: 10, paddingBottom: 8 },
-  social: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  socialLabel: { fontFamily: Fonts.semiBold, fontSize: 16 },
+  actions: { gap: Space.x2_5, paddingBottom: Space.x2 },
+  social: { height: 56, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
+  socialLabel: { fontFamily: Fonts.semiBold, ...Typography.body1 },
   terms: {
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: Space.x2,
   },
   link: { textDecorationLine: 'underline' },
-  close: { alignSelf: 'center', height: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  closeLabel: { fontFamily: Fonts.regular, fontSize: 13, color: Palette.textSecondary },
+  close: { alignSelf: 'center', height: 44, justifyContent: 'center', paddingHorizontal: Space.x4 },
+  closeLabel: { fontFamily: Fonts.regular, ...Typography.label2, color: Color.fg.neutralMuted },
 });

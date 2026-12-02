@@ -2,7 +2,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Color } from '@/constants/theme';
 
 /** iOS 26 이상에서만 Liquid Glass를 씁니다. 앱이 켜진 동안 바뀌지 않으므로 한 번만 확인합니다. */
 const GLASS = isLiquidGlassAvailable();
@@ -37,7 +37,7 @@ export function GlassSurface({ style, children, interactive = false }: Props) {
 
 const styles = StyleSheet.create({
   fallback: {
-    backgroundColor: Palette.surface,
+    backgroundColor: Color.bg.layerDefault,
     elevation: 4,
     shadowColor: '#000000',
     shadowOpacity: 0.12,

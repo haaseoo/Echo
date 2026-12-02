@@ -7,7 +7,7 @@ import {
   type Reply,
 } from '@echo/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowUp, Bookmark, Ellipsis, X } from 'lucide-react-native';
+import { ArrowUp, Bookmark, Ellipsis } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -21,13 +21,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/close-button';
 import { MapToast } from '@/components/map-toast';
 import { MemoMenu } from '@/components/memo-menu';
 import { ReactionButton } from '@/components/reaction-button';
 import { RemainBadge } from '@/components/remain-badge';
 import { SheetHandle } from '@/components/sheet-handle';
 import { SheetKeyboardAvoider } from '@/components/sheet-keyboard-avoider';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { getFreshLocation } from '@/lib/fresh-location';
 import { dayLabel } from '@/lib/dates';
 import { api, ApiRequestError } from '@/lib/api';
@@ -41,6 +42,7 @@ import {
   scrapErrorMessage,
 } from '@/lib/memo-messages';
 import { toggleReaction } from '@/lib/reactions';
+import { groupReplies } from '@/lib/reply-thread';
 import { createRequestKey } from '@/lib/request-key';
 
 /** "더 보기"에서 한 번에 받는 답장 수. 남은 답장을 끝까지 이어서 받습니다. */
@@ -79,18 +81,21 @@ export default function MemoScreen() {
   const [replyTo, setReplyTo] = useState<Reply | null>(null);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<{ text: string; warning: boolean } | null>(null);
-  // 답장을 남긴 직후 안내 카드와 남은 시간 배지 강조 (피그마 「메모 상세 - 답장 보낸 직후 (v2)」)
-  const [replyToast, setReplyToast] = useState<string | null>(null);
+  // 답장을 남긴 직후 안내 카드와 남은 시간 배지 강조 (피그마 「메모 상세 - 답장 보낸 직후 (v2)」).
+  // 스크랩·스크랩 취소 결과도 같은 큰 안내 카드로 보여 줍니다.
+  const [toast, setToast] = useState<ToastContent | null>(null);
   const [extendedKey, setExtendedKey] = useState(0);
   useEffect(() => {
-    if (!replyToast) return;
-    const timer = setTimeout(() => setReplyToast(null), REPLY_TOAST_MS);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [replyToast]);
+  }, [toast]);
   // 네트워크 오류 뒤 같은 내용을 다시 보낼 때 같은 키를 써서 답장이 두 번 생기지 않게 합니다.
   const pendingKey = useRef<{ key: string; signature: string } | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // 점 세 개를 누른 답장. 내 답장은 삭제, 다른 사람 답장은 신고·숨기기입니다.
+  const [replyMenu, setReplyMenu] = useState<Reply | null>(null);
 
   const load = useCallback(async () => {
     if (!id) {
@@ -128,7 +133,7 @@ export default function MemoScreen() {
         <View style={styles.center}>
           {state.phase === 'loading' ? (
             <>
-              <ActivityIndicator color={Palette.green} />
+              <ActivityIndicator color={Color.fg.brandVivid} />
               <Text style={styles.caption}>위치를 확인하고 있어요.</Text>
             </>
           ) : (
@@ -179,11 +184,13 @@ export default function MemoScreen() {
     }
   };
 
+  const canScrap = memo.isMine || memo.scrapAllowed;
   const toggleScrap = async () => {
-    if (!memo.scrapAllowed) {
-      setNotice({
-        text: scrapErrorMessage({ code: 'SCRAP_NOT_ALLOWED', message: '' }),
-        warning: true,
+    // 내 메모는 스크랩 허용과 관계없이 스크랩할 수 있습니다 (정책 2026-11-14).
+    if (!canScrap) {
+      setToast({
+        icon: 'alert',
+        title: scrapErrorMessage({ code: 'SCRAP_NOT_ALLOWED', message: '' }),
       });
       return;
     }
@@ -192,17 +199,23 @@ export default function MemoScreen() {
     try {
       const saved = await api.setScrap(memo.id, next, next ? await currentLocation() : undefined);
       setState((s) => (s.phase === 'ready' ? { ...s, scrapped: saved } : s));
-      setNotice({
-        text: saved ? '아카이브에 보관했어요.' : '스크랩을 취소했어요.',
-        warning: false,
-      });
+      setNotice(null);
+      setToast(
+        saved
+          ? {
+              icon: 'bookmark',
+              title: '스크랩했어요',
+              description: '메모가 사라져도 아카이브에서 다시 볼 수 있어요.',
+            }
+          : { icon: 'check', title: '스크랩을 취소했어요', description: '아카이브에서 뺐어요.' },
+      );
     } catch (err) {
       setState((s) => (s.phase === 'ready' ? { ...s, scrapped: !next } : s));
-      setNotice({
-        text: scrapErrorMessage(
+      setToast({
+        icon: 'alert',
+        title: scrapErrorMessage(
           err instanceof ApiRequestError ? err : { code: 'INTERNAL', message: '' },
         ),
-        warning: true,
       });
     }
   };
@@ -264,11 +277,14 @@ export default function MemoScreen() {
         const addedHours = Math.round(
           (new Date(result.expiresAt).getTime() - new Date(memo.expiresAt).getTime()) / 3_600_000,
         );
-        setReplyToast(
-          addedHours > 0
-            ? `메모가 ${addedHours}시간 더 머물러요.`
-            : '메모는 이미 가장 오래 머무는 중이에요.',
-        );
+        setToast({
+          icon: 'check',
+          title: '답장을 남겼어요',
+          description:
+            addedHours > 0
+              ? `메모가 ${addedHours}시간 더 머물러요.`
+              : '메모는 이미 가장 오래 머무는 중이에요.',
+        });
         if (addedHours > 0) setExtendedKey((key) => key + 1);
         setState((s) => {
           if (s.phase !== 'ready') return s;
@@ -314,6 +330,44 @@ export default function MemoScreen() {
         },
       },
     ]);
+  const deleteReply = (reply: Reply) =>
+    Alert.alert('답장을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제하기',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.deleteReply(memo.id, reply.id);
+            if (replyTo?.id === reply.id) setReplyTo(null);
+            // 지운 답장에 달린 답장은 남고, 서버처럼 대상 요약만 "볼 수 없는 답장"으로 바뀝니다.
+            setState((s) =>
+              s.phase === 'ready'
+                ? {
+                    ...s,
+                    replyCount: Math.max(0, s.replyCount - 1),
+                    replies: {
+                      ...s.replies,
+                      items: s.replies.items
+                        .filter((item) => item.id !== reply.id)
+                        .map((item) =>
+                          item.parent?.id === reply.id
+                            ? {
+                                ...item,
+                                parent: { ...item.parent, excerpt: '볼 수 없는 답장이에요.' },
+                              }
+                            : item,
+                        ),
+                    },
+                  }
+                : s,
+            );
+          } catch {
+            Alert.alert('삭제하지 못했어요', '잠시 뒤 다시 시도해 주세요.');
+          }
+        },
+      },
+    ]);
   // 신고·숨기기(뮤트)는 2단계 기능으로 서버에 아직 없습니다 (mvp-policies "반응·뮤트·신고").
   const notReady = () => Alert.alert('준비 중이에요', '곧 열어 둘게요.');
 
@@ -330,6 +384,14 @@ export default function MemoScreen() {
             router.push({ pathname: '/memo-edit', params: { id: memo.id, body: memo.body } })
           }
           onDelete={deleteMemo}
+          onReport={notReady}
+          onHide={notReady}
+        />
+        <MemoMenu
+          visible={replyMenu !== null}
+          isMine={replyMenu?.isMine ?? false}
+          onClose={() => setReplyMenu(null)}
+          onDelete={() => replyMenu && deleteReply(replyMenu)}
           onReport={notReady}
           onHide={notReady}
         />
@@ -369,27 +431,21 @@ export default function MemoScreen() {
                 />
               ))}
               <View style={styles.flex} />
-              {!memo.isMine && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={scrapped ? '스크랩 취소' : '스크랩'}
-                  accessibilityState={{ selected: scrapped, disabled: !memo.scrapAllowed }}
-                  onPress={() => void toggleScrap()}
-                  hitSlop={8}
-                  style={[
-                    styles.scrap,
-                    scrapped && styles.reactionOn,
-                    !memo.scrapAllowed && styles.disabled,
-                  ]}
-                >
-                  <Bookmark
-                    size={16}
-                    strokeWidth={2}
-                    color={scrapped ? Palette.textOnPrimary : Palette.text}
-                    fill={scrapped ? Palette.textOnPrimary : 'none'}
-                  />
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={scrapped ? '스크랩 취소' : '스크랩'}
+                accessibilityState={{ selected: scrapped, disabled: !canScrap }}
+                onPress={() => void toggleScrap()}
+                hitSlop={8}
+                style={[styles.scrap, scrapped && styles.reactionOn, !canScrap && styles.disabled]}
+              >
+                <Bookmark
+                  size={16}
+                  strokeWidth={2}
+                  color={scrapped ? Color.fg.onSolid : Color.fg.neutral}
+                  fill={scrapped ? Color.fg.onSolid : 'none'}
+                />
+              </Pressable>
             </View>
           </View>
 
@@ -401,34 +457,28 @@ export default function MemoScreen() {
               <Text style={[styles.caption, styles.empty]}>첫 답장을 남겨 보세요.</Text>
             )}
 
-            {replies.items.map((reply, index) => (
-              <View key={reply.id} style={[styles.reply, index > 0 && styles.replyDivider]}>
-                <View style={styles.info}>
-                  <Text style={styles.replyNickname}>{reply.nickname}</Text>
-                  {reply.isAuthor && (
-                    <View style={styles.authorBadge}>
-                      <Text style={styles.authorBadgeText}>작성자</Text>
-                    </View>
-                  )}
-                  {reply.isMine && !reply.isAuthor && <Text style={styles.caption}>나</Text>}
-                </View>
-                {reply.parent && (
-                  <Text style={styles.caption} numberOfLines={1}>
-                    ↳ {reply.parent.nickname}: {reply.parent.excerpt}
-                  </Text>
-                )}
-                <Text style={styles.body}>{reply.body}</Text>
-                <View style={styles.info}>
-                  <Text style={styles.caption}>{dayLabel(reply.createdDate, new Date())}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${reply.nickname}에게 답장`}
-                    onPress={() => startReply(reply)}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.caption}>답장</Text>
-                  </Pressable>
-                </View>
+            {groupReplies(replies.items).map((group, index) => (
+              <View
+                key={group.root.id}
+                style={[styles.replyGroup, index > 0 && styles.replyDivider]}
+              >
+                <ReplyItem
+                  reply={group.root}
+                  onReply={() => startReply(group.root)}
+                  onMore={() => setReplyMenu(group.root)}
+                />
+                {group.children.map((child) => (
+                  <ReplyItem
+                    key={child.id}
+                    reply={child}
+                    nested
+                    mention={
+                      child.parent?.id !== group.root.id ? child.parent?.nickname : undefined
+                    }
+                    onReply={() => startReply(child)}
+                    onMore={() => setReplyMenu(child)}
+                  />
+                ))}
               </View>
             ))}
 
@@ -440,7 +490,7 @@ export default function MemoScreen() {
                 style={[styles.more, styles.replyDivider]}
               >
                 {loadingMore ? (
-                  <ActivityIndicator color={Palette.green} />
+                  <ActivityIndicator color={Color.fg.brandVivid} />
                 ) : (
                   <Text style={styles.moreLabel}>답장 {hiddenCount}개 더 보기</Text>
                 )}
@@ -450,9 +500,9 @@ export default function MemoScreen() {
         </ScrollView>
 
         <View style={styles.composer}>
-          {replyToast && (
+          {toast && (
             <View style={styles.toast} pointerEvents="none">
-              <MapToast icon="check" title="답장을 남겼어요" description={replyToast} />
+              <MapToast icon={toast.icon} title={toast.title} description={toast.description} />
             </View>
           )}
           {notice && (
@@ -479,7 +529,7 @@ export default function MemoScreen() {
                   setNotice(null);
                 }}
                 placeholder="답장 남기기"
-                placeholderTextColor={Palette.textSecondary}
+                placeholderTextColor={Color.fg.neutralMuted}
                 multiline
                 editable={!sending}
                 textAlignVertical="center"
@@ -495,9 +545,9 @@ export default function MemoScreen() {
               style={[styles.send, !canSend && styles.sendDisabled]}
             >
               {sending ? (
-                <ActivityIndicator color={Palette.textOnPrimary} />
+                <ActivityIndicator color={Color.fg.onSolid} />
               ) : (
-                <ArrowUp size={22} color={Palette.textOnPrimary} strokeWidth={2.2} />
+                <ArrowUp size={22} color={Color.fg.onSolid} strokeWidth={2.2} />
               )}
             </Pressable>
           </View>
@@ -523,14 +573,7 @@ function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void 
     <>
       <SheetHandle />
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          onPress={onClose}
-          style={styles.circle}
-        >
-          <X size={22} color={Palette.text} strokeWidth={2} />
-        </Pressable>
+        <CloseButton onPress={onClose} />
         {onMore && (
           <Pressable
             accessibilityRole="button"
@@ -538,7 +581,7 @@ function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void 
             onPress={onMore}
             style={styles.circle}
           >
-            <Ellipsis size={22} color={Palette.text} strokeWidth={2} />
+            <Ellipsis size={22} color={Color.fg.neutral} strokeWidth={2} />
           </Pressable>
         )}
       </View>
@@ -547,105 +590,213 @@ function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void 
 }
 
 /** 답장을 남긴 뒤 안내 카드를 보여 주는 시간 */
-const REPLY_TOAST_MS = 3000;
+const TOAST_MS = 3000;
+
+type ToastContent = {
+  icon: 'check' | 'bookmark' | 'alert';
+  title: string;
+  description?: string;
+};
 
 /** 답장 입력창(한 줄)과 보내기 버튼의 공통 높이. */
 const COMPOSER_HEIGHT = 48;
 const INPUT_LINE_HEIGHT = 20;
 
+/**
+ * 답장 한 개: 닉네임·배지 … 날짜·더보기(점 세 개), 본문, 답장달기.
+ * 답장의 답장(nested)은 들여 써서 맨 위 답장 아래에 쌓고, 더 깊은 답장이면 대상 닉네임을 앞에 붙입니다.
+ */
+function ReplyItem({
+  reply,
+  nested = false,
+  mention,
+  onReply,
+  onMore,
+}: {
+  reply: Reply;
+  nested?: boolean;
+  mention?: string;
+  onReply: () => void;
+  onMore: () => void;
+}) {
+  // 대상 답장이 지워졌거나 아직 받지 않은 맨 위 답장은 무엇에 대한 답인지 요약을 보여 줍니다.
+  const orphanParent = !nested ? reply.parent : null;
+  return (
+    <View style={[styles.reply, nested && styles.replyNested]}>
+      <View style={styles.info}>
+        <Text style={styles.replyNickname} numberOfLines={1}>
+          {reply.nickname}
+        </Text>
+        {reply.isAuthor && (
+          <View style={styles.authorBadge}>
+            <Text style={styles.authorBadgeText}>작성자</Text>
+          </View>
+        )}
+        {reply.isMine && !reply.isAuthor && <Text style={styles.caption}>나</Text>}
+        <View style={styles.flex} />
+        <Text style={styles.caption}>{dayLabel(reply.createdDate, new Date())}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="답장 더보기"
+          onPress={onMore}
+          hitSlop={10}
+          style={styles.replyMore}
+        >
+          <Ellipsis size={18} color={Color.fg.neutralMuted} strokeWidth={2} />
+        </Pressable>
+      </View>
+      {orphanParent && (
+        <Text style={styles.caption} numberOfLines={1}>
+          ↳ {orphanParent.nickname}: {orphanParent.excerpt}
+        </Text>
+      )}
+      <Text style={styles.body}>
+        {mention ? <Text style={styles.mention}>@{mention} </Text> : null}
+        {reply.body}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${reply.nickname}에게 답장달기`}
+        onPress={onReply}
+        hitSlop={8}
+        style={styles.replyAction}
+      >
+        <Text style={styles.replyActionLabel}>답장달기</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background },
+  container: { flex: 1, backgroundColor: Color.bg.layerBasement },
   flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x4,
+    paddingBottom: Space.x4,
   },
   circle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: Palette.surface,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  centerText: { textAlign: 'center' },
-  action: { color: Palette.textBrand, fontSize: 15, fontFamily: Fonts.semiBold },
-  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
-  card: {
-    backgroundColor: Palette.surface,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 20,
-    gap: 16,
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.x4,
+    padding: Space.x6,
   },
-  info: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nickname: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.text },
+  centerText: { textAlign: 'center' },
+  action: { color: Color.fg.brand, ...Typography.body2, fontFamily: Fonts.semiBold },
+  content: { paddingHorizontal: Space.x5, paddingBottom: Space.x6, gap: Space.x4 },
+  card: {
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    paddingHorizontal: Space.x5,
+    paddingTop: 22,
+    paddingBottom: Space.x5,
+    gap: Space.x4,
+  },
+  info: { flexDirection: 'row', alignItems: 'center', gap: Space.x2 },
+  nickname: { fontFamily: Fonts.semiBold, ...Typography.body1, color: Color.fg.neutral },
   caption: {
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    lineHeight: 22,
+    color: Color.fg.neutralMuted,
   },
   authorBadge: {
-    backgroundColor: Palette.brandSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: Color.bg.brandWeak,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x2_5,
+    paddingVertical: Space.x1,
   },
-  authorBadgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
+  authorBadgeText: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.brand },
   // 답장 입력줄 바로 위에 뜨는 안내 카드. 입력줄(composer 좌우 여백 16)과 양 끝을 맞춥니다.
-  toast: { position: 'absolute', left: 16, right: 16, bottom: '100%', marginBottom: 16 },
-  questionLine: { fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary },
-  memoBody: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
-  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22, color: Palette.text },
-  reactions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  reactionOn: { backgroundColor: Palette.primary },
+  toast: { position: 'absolute', left: 16, right: 16, bottom: '100%', marginBottom: Space.x4 },
+  questionLine: { ...Typography.label2, fontFamily: Fonts.semiBold, color: Color.fg.neutralMuted },
+  memoBody: {
+    fontFamily: Fonts.regular,
+    ...Typography.body1,
+    lineHeight: 26,
+    color: Color.fg.neutral,
+  },
+  body: { fontFamily: Fonts.regular, ...Typography.body2, lineHeight: 23, color: Color.fg.neutral },
+  reactions: { flexDirection: 'row', alignItems: 'center', gap: Space.x2, marginTop: Space.x2 },
+  reactionOn: { backgroundColor: Color.bg.neutralSolid },
   scrap: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: Palette.subtle,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralWeak,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabled: { opacity: 0.35 },
-  replies: { paddingHorizontal: 4 },
-  sectionTitle: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.text, marginBottom: 8 },
-  sectionCount: { color: Palette.textSecondary },
-  empty: { paddingVertical: 12 },
-  reply: { paddingVertical: 12, gap: 4 },
-  replyDivider: { borderTopWidth: 1, borderTopColor: Palette.divider },
-  replyNickname: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.text },
-  more: { alignItems: 'center', justifyContent: 'center', height: 48 },
-  moreLabel: { fontFamily: Fonts.regular, fontSize: 14, color: Palette.textSecondary },
-  composer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    gap: 8,
-    backgroundColor: Palette.background,
+  replies: { paddingHorizontal: Space.x1 },
+  sectionTitle: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.body1,
+    color: Color.fg.neutral,
+    marginBottom: Space.x2,
   },
-  warning: { color: Palette.error },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  sectionCount: { color: Color.fg.neutralMuted },
+  empty: { paddingVertical: Space.x3 },
+  replyGroup: { paddingVertical: Space.x1 },
+  reply: { paddingVertical: Space.x2_5, gap: Space.x1 },
+  // 답장의 답장: 맨 위 답장 아래에 들여 쓰고 왼쪽에 옅은 선
+  replyNested: {
+    marginLeft: Space.x4,
+    paddingLeft: Space.x3,
+    borderLeftWidth: 2,
+    borderLeftColor: Color.stroke.neutral,
+  },
+  replyMore: { marginLeft: Space.x1 },
+  replyAction: { alignSelf: 'flex-start', marginTop: Space.x0_5 },
+  replyActionLabel: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.label2,
+    color: Color.fg.neutralMuted,
+  },
+  mention: { fontFamily: Fonts.semiBold, color: Color.fg.brand },
+  replyDivider: { borderTopWidth: 1, borderTopColor: Color.stroke.neutral },
+  replyNickname: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.body1,
+    color: Color.fg.neutral,
+    flexShrink: 1,
+  },
+  more: { alignItems: 'center', justifyContent: 'center', height: 48 },
+  moreLabel: { fontFamily: Fonts.regular, ...Typography.label1, color: Color.fg.neutralMuted },
+  composer: {
+    paddingHorizontal: Space.x4,
+    paddingTop: Space.x3,
+    paddingBottom: Space.x2,
+    gap: Space.x2,
+    backgroundColor: Color.bg.layerBasement,
+  },
+  warning: { color: Color.fg.critical },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.x2 },
   inputBox: {
     flex: 1,
     minHeight: COMPOSER_HEIGHT,
     maxHeight: 120,
     justifyContent: 'center',
     borderRadius: COMPOSER_HEIGHT / 2,
-    paddingHorizontal: 20,
-    backgroundColor: Palette.surface,
+    paddingHorizontal: Space.x5,
+    backgroundColor: Color.bg.layerDefault,
   },
   input: {
     fontFamily: Fonts.regular,
-    fontSize: 15,
+    ...Typography.body2,
     lineHeight: INPUT_LINE_HEIGHT,
-    color: Palette.text,
+    color: Color.fg.neutral,
     paddingTop: (COMPOSER_HEIGHT - INPUT_LINE_HEIGHT) / 2 - 2,
     paddingBottom: (COMPOSER_HEIGHT - INPUT_LINE_HEIGHT) / 2 - 2,
   },
@@ -653,7 +804,7 @@ const styles = StyleSheet.create({
     width: COMPOSER_HEIGHT,
     height: COMPOSER_HEIGHT,
     borderRadius: COMPOSER_HEIGHT / 2,
-    backgroundColor: Palette.primary,
+    backgroundColor: Color.bg.neutralSolid,
     alignItems: 'center',
     justifyContent: 'center',
   },

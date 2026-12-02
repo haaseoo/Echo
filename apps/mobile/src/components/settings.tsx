@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SheetHandle } from '@/components/sheet-handle';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 
 /** 설정 화면 틀: 밝은 회색 바탕, 뒤로 버튼 아래 큰 제목 (피그마 마이페이지 상세), 스크롤되는 내용, 아래 고정 영역(선택) */
 export function SettingsScreen({
@@ -37,7 +37,7 @@ export function SettingsScreen({
             onPress={() => router.back()}
             style={styles.back}
           >
-            <ChevronLeft size={22} color={Palette.text} strokeWidth={2} />
+            <ChevronLeft size={22} color={Color.fg.neutral} strokeWidth={2} />
           </Pressable>
         )}
         <Text style={back ? styles.title : styles.largeTitle} accessibilityRole="header">
@@ -89,10 +89,10 @@ export function Row({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      {Icon && <Icon size={22} color={Palette.text} strokeWidth={2} />}
-      <Text style={[styles.rowTitle, destructive && { color: Palette.danger }]}>{title}</Text>
+      {Icon && <Icon size={22} color={Color.fg.neutral} strokeWidth={2} />}
+      <Text style={[styles.rowTitle, destructive && { color: Color.fg.critical }]}>{title}</Text>
       {value !== undefined && <Text style={styles.rowValue}>{value}</Text>}
-      {arrow && <ChevronRight size={18} color={Palette.textSecondary} strokeWidth={2} />}
+      {arrow && <ChevronRight size={18} color={Color.fg.neutralMuted} strokeWidth={2} />}
       {divider && <View style={[styles.divider, { left: Icon ? 56 : 20 }]} />}
     </Pressable>
   );
@@ -121,7 +121,7 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ true: Palette.green }}
+        trackColor={{ true: Color.bg.brandSolid }}
         accessibilityLabel={title}
       />
     </View>
@@ -131,7 +131,7 @@ export function SwitchRow({
 /** 체크 표시가 붙은 안내 문장 */
 export function CheckLine({
   children,
-  color = Palette.textBrand,
+  color = Color.fg.brand,
 }: {
   children: string;
   color?: string;
@@ -187,7 +187,7 @@ export function TextButton({
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.textButton}>
-      <Text style={[styles.textButtonLabel, destructive && { color: Palette.danger }]}>
+      <Text style={[styles.textButtonLabel, destructive && { color: Color.fg.critical }]}>
         {label}
       </Text>
     </Pressable>
@@ -195,86 +195,120 @@ export function TextButton({
 }
 
 export const settingsText = StyleSheet.create({
-  body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23, color: Palette.textSecondary },
-  strong: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.text },
-  big: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 27, color: Palette.text },
-  small: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: Palette.textSecondary },
+  body: {
+    fontFamily: Fonts.regular,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutralMuted,
+  },
+  strong: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.neutral },
+  big: {
+    fontFamily: Fonts.regular,
+    ...Typography.headline,
+    lineHeight: 29,
+    color: Color.fg.neutral,
+  },
+  small: {
+    fontFamily: Fonts.regular,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
+  },
 });
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
+  screen: { flex: 1, backgroundColor: Color.bg.layerBasement },
   // 뒤로 버튼 → 그 아래 제목 → 내용 (피그마 「계정 정보」「알림 설정」 등: 사이 간격 20)
   header: {
     alignItems: 'flex-start',
-    gap: 20,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
+    gap: Space.x5,
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x3,
+    paddingBottom: Space.x5,
   },
   /** 탭 화면의 큰 제목(마이페이지)은 첫 카드와 조금 더 띄웁니다. */
   largeHeader: { paddingBottom: 26 },
   back: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: Palette.surface,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 26, letterSpacing: -0.52, color: Palette.text },
-  largeTitle: { fontFamily: Fonts.semiBold, fontSize: 24, color: Palette.text },
-  content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
+  title: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.title,
+    letterSpacing: -0.52,
+    color: Color.fg.neutral,
+  },
+  largeTitle: { fontFamily: Fonts.semiBold, ...Typography.heading1, color: Color.fg.neutral },
+  content: { paddingHorizontal: Space.x5, paddingBottom: 40, gap: Space.x3_5 },
   // iOS 26 탭바는 화면 아래에서 약 81 높이로 떠 있습니다. 그 바로 위까지 내용을 채웁니다.
   tabContent: { flexGrow: 1, paddingBottom: 84 },
-  footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
+  footer: { paddingHorizontal: Space.x5, paddingBottom: Space.x3, gap: Space.x1 },
   sectionLabel: {
     fontFamily: Fonts.semiBold,
-    fontSize: 16,
-    color: Palette.textSecondary,
-    marginTop: 4,
+    ...Typography.body1,
+    color: Color.fg.neutralMuted,
+    marginTop: Space.x1,
   },
-  card: { backgroundColor: Palette.surface, borderRadius: 24, overflow: 'hidden' },
-  cardPadded: { paddingHorizontal: 20, paddingVertical: 18, gap: 10 },
+  card: { backgroundColor: Color.bg.layerDefault, borderRadius: Radius.card, overflow: 'hidden' },
+  cardPadded: { paddingHorizontal: Space.x5, paddingVertical: Space.x4_5, gap: Space.x2_5 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: Space.x3_5,
     minHeight: 56,
-    paddingLeft: 20,
-    paddingRight: 16,
-    paddingVertical: 14,
+    paddingLeft: Space.x5,
+    paddingRight: Space.x4,
+    paddingVertical: Space.x3_5,
   },
   pressed: { opacity: 0.6 },
-  rowTitle: { flex: 1, fontFamily: Fonts.regular, fontSize: 17, color: Palette.text },
-  rowTitleText: { fontFamily: Fonts.regular, fontSize: 17, color: Palette.text },
-  rowValue: { fontFamily: Fonts.regular, fontSize: 15, color: Palette.textSecondary },
+  rowTitle: { flex: 1, fontFamily: Fonts.regular, ...Typography.headline, color: Color.fg.neutral },
+  rowTitleText: { fontFamily: Fonts.regular, ...Typography.headline, color: Color.fg.neutral },
+  rowValue: { fontFamily: Fonts.regular, ...Typography.body2, color: Color.fg.neutralMuted },
   divider: {
     position: 'absolute',
     right: 16,
     bottom: 0,
     height: StyleSheet.hairlineWidth * 2,
-    backgroundColor: Palette.divider,
+    backgroundColor: Color.stroke.neutral,
   },
-  switchText: { flex: 1, gap: 2 },
-  small: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: Palette.textSecondary },
-  checkLine: { flexDirection: 'row', gap: 10 },
+  switchText: { flex: 1, gap: Space.x0_5 },
+  small: {
+    fontFamily: Fonts.regular,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
+  },
+  checkLine: { flexDirection: 'row', gap: Space.x2_5 },
   checkText: {
     flex: 1,
     fontFamily: Fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Palette.text,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutral,
   },
   primary: {
     height: 56,
-    borderRadius: 28,
-    backgroundColor: Palette.primary,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralSolid,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  danger: { backgroundColor: Palette.danger },
+  danger: { backgroundColor: Color.bg.criticalSolid },
   primaryDisabled: { opacity: 0.3 },
-  primaryLabel: { fontFamily: Fonts.semiBold, fontSize: 16, color: Palette.textOnPrimary },
-  textButton: { alignSelf: 'center', height: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  textButtonLabel: { fontFamily: Fonts.regular, fontSize: 13, color: Palette.textSecondary },
+  primaryLabel: { fontFamily: Fonts.semiBold, ...Typography.body1, color: Color.fg.onSolid },
+  textButton: {
+    alignSelf: 'center',
+    height: 48,
+    paddingHorizontal: Space.x4,
+    justifyContent: 'center',
+  },
+  textButtonLabel: {
+    fontFamily: Fonts.regular,
+    ...Typography.label2,
+    color: Color.fg.neutralMuted,
+  },
 });

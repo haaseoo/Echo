@@ -14,7 +14,7 @@ import Animated, {
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Colors, Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Typography } from '@/constants/theme';
 import {
   ISLANDS,
   KOREA_MAP_COLORS,
@@ -184,7 +184,7 @@ export function NationalMap({ counts, selected, onSelect }: Props) {
                 ))}
                 <Path d={dots.grey} fill={KOREA_MAP_COLORS.cell} />
                 {dots.green.map(([id, d]) => (
-                  <Path key={id} d={d} fill={Colors.brand} onPress={() => onSelect(id)} />
+                  <Path key={id} d={d} fill={Color.bg.brandSolid} onPress={() => onSelect(id)} />
                 ))}
                 <Circle
                   cx={ISLANDS.dokdo.cx}
@@ -266,7 +266,7 @@ function RegionPill({
         accessibilityState={{ selected }}
         accessibilityLabel={`${fullName} 메모 ${count}개`}
         onPress={onPress}
-        style={[styles.pill, { backgroundColor: selected ? Palette.primary : '#FFFFFF' }]}
+        style={[styles.pill, { backgroundColor: selected ? Color.bg.neutralSolid : '#FFFFFF' }]}
       >
         <Text style={[styles.pillLabel, selected && styles.pillLabelSelected]}>
           {name}{' '}
@@ -277,9 +277,9 @@ function RegionPill({
   );
 }
 
-const PILL_WIDTH = 68;
-const PILL_HEIGHT = 30;
-const INK = Palette.text;
+const PILL_WIDTH = 76;
+const PILL_HEIGHT = 32;
+const INK = Color.fg.neutral;
 
 const styles = StyleSheet.create({
   container: { ...StyleSheet.absoluteFill, backgroundColor: KOREA_MAP_COLORS.sea },
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  pillLabel: { color: INK, fontFamily: Fonts.semiBold, fontSize: 13 },
-  pillCount: { color: Colors.brand },
+  pillLabel: { color: INK, fontFamily: Fonts.semiBold, ...Typography.label2 },
+  pillCount: { color: Color.fg.brandVivid },
   pillLabelSelected: { color: '#FFFFFF' },
 });

@@ -2,6 +2,7 @@ import type { ArchiveItem, ArchiveKind } from '@echo/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   Bookmark,
+  ChevronRight,
   List,
   Map as MapIcon,
   MapPin,
@@ -21,25 +22,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ArchiveCard } from '@/components/archive-card';
 import { NationalMap } from '@/components/national-map';
-import { Colors, Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { api } from '@/lib/api';
-import {
-  dayTitle,
-  footerLabel,
-  groupBy,
-  monthTitle,
-  remainingLabel,
-  summarizeRegions,
-  type RegionSummary,
-} from '@/lib/archive';
+import { dayTitle, groupBy, monthTitle, summarizeRegions, type RegionSummary } from '@/lib/archive';
 import { dayLabel } from '@/lib/dates';
 import { REGIONS, type RegionId } from '@/lib/korea-map';
 
-const SECONDARY = Palette.textSecondary;
-const DIVIDER = Palette.divider;
+const SECONDARY = Color.fg.neutralMuted;
+const DIVIDER = Color.stroke.neutral;
 /** 전국 지도 화면의 바탕 (피그마 「전국 지도 모양 1 - 점 지도」) */
-const MAP_BACKGROUND = Palette.subtle;
+const MAP_BACKGROUND = Color.bg.neutralWeak;
 /** 탭 바가 화면 위에 떠 있으므로 목록 끝을 그 위로 올립니다. */
 const TAB_BAR_SPACE = 120;
 /** 지도는 내 메모 전체를 셉니다. 너무 많으면 여기까지만 받습니다. */
@@ -134,9 +128,17 @@ export default function ArchiveScreen() {
         <View style={styles.bottom} pointerEvents="box-none">
           <View style={styles.regionCard}>
             {summary ? (
-              <RegionCard summary={summary} />
+              <RegionCard
+                summary={summary}
+                onOpenPlace={(place) =>
+                  router.push({
+                    pathname: '/archive-place',
+                    params: { region: summary.region, place },
+                  })
+                }
+              />
             ) : regions.length > 0 ? (
-              <AllRegionsCard regions={regions} />
+              <AllRegionsCard regions={regions} onSelect={setPicked} />
             ) : (
               <Text style={styles.hint}>
                 {own.state === 'loading'
@@ -248,50 +250,14 @@ function useArchive(kind: ArchiveKind, firstPages: number) {
   return { items, state, reload, loadMore, loadingMore };
 }
 
-function ArchiveCard({
-  item,
-  now,
-  onPress,
+/** 지역을 고른 뒤: 그 지역의 장소(시·군·구)별 메모 수. 장소를 누르면 그곳의 메모 목록으로 갑니다. */
+function RegionCard({
+  summary,
+  onOpenPlace,
 }: {
-  item: ArchiveItem;
-  now: Date;
-  onPress: (item: ArchiveItem) => void;
+  summary: RegionSummary;
+  onOpenPlace: (place: string) => void;
 }) {
-  return (
-    <Pressable
-      accessibilityRole={item.memoId ? 'button' : undefined}
-      disabled={!item.memoId}
-      onPress={() => onPress(item)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.cardTop}>
-        <View style={styles.place}>
-          <MapPin size={16} color={SECONDARY} strokeWidth={2} />
-          <Text style={styles.placeText} numberOfLines={1}>
-            {item.placeName ?? '어딘가'}
-          </Text>
-        </View>
-        {item.kind === 'scrap' ? (
-          <Bookmark size={20} color={Colors.brand} fill={Colors.brand} strokeWidth={2} />
-        ) : item.status === 'live' && item.expiresAt ? (
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>공개 중 · {remainingLabel(item.expiresAt, now)}</Text>
-          </View>
-        ) : (
-          <View style={[styles.chip, styles.chipMuted]}>
-            <Text style={[styles.chipText, styles.chipTextMuted]}>
-              {item.status === 'review' ? '검토 중' : '공개 종료'}
-            </Text>
-          </View>
-        )}
-      </View>
-      <Text style={styles.body}>{item.body}</Text>
-      <Text style={styles.meta}>{footerLabel(item, now)}</Text>
-    </Pressable>
-  );
-}
-
-function RegionCard({ summary }: { summary: RegionSummary }) {
   const region = REGIONS.find((item) => item.id === summary.region);
   return (
     <>
@@ -303,23 +269,39 @@ function RegionCard({ summary }: { summary: RegionSummary }) {
         <Text style={styles.meta}>메모 {summary.count}</Text>
       </View>
       {summary.districts.slice(0, 3).map((district, index) => (
-        <View
+        <Pressable
           key={district.name}
-          style={[styles.district, index > 0 && { borderTopWidth: 1, borderTopColor: DIVIDER }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${district.name} 메모 ${district.count}개 보기`}
+          onPress={() => onOpenPlace(district.name)}
+          style={({ pressed }) => [
+            styles.district,
+            index > 0 && { borderTopWidth: 1, borderTopColor: DIVIDER },
+            pressed && styles.rowPressed,
+          ]}
         >
-          <Text style={styles.districtName}>{district.name}</Text>
+          <Text style={[styles.districtName, styles.flex]} numberOfLines={1}>
+            {district.name}
+          </Text>
           <Text style={styles.meta}>
             메모 {district.count} · {dayLabel(district.lastAt, new Date())}
           </Text>
-        </View>
+          <ChevronRight size={18} color={SECONDARY} strokeWidth={2} />
+        </Pressable>
       ))}
-      <Text style={styles.hint}>지역을 누르면 더 가까이 보여요</Text>
+      <Text style={styles.hint}>장소를 누르면 그곳에 남긴 메모를 볼 수 있어요</Text>
     </>
   );
 }
 
 /** 지역을 고르기 전: 전체 메모 수와 지역별 메모 수 (피그마 「아카이브 - 내 메모 · 지도 (전국)」) */
-function AllRegionsCard({ regions }: { regions: RegionSummary[] }) {
+function AllRegionsCard({
+  regions,
+  onSelect,
+}: {
+  regions: RegionSummary[];
+  onSelect: (region: RegionId) => void;
+}) {
   const sorted = [...regions].sort((a, b) => b.count - a.count);
   const total = sorted.reduce((sum, item) => sum + item.count, 0);
   return (
@@ -331,14 +313,26 @@ function AllRegionsCard({ regions }: { regions: RegionSummary[] }) {
         </View>
         <Text style={styles.meta}>메모 {total}</Text>
       </View>
-      {sorted.slice(0, 4).map((item) => (
-        <View key={item.region} style={[styles.district, styles.districtDivider]}>
-          <Text style={styles.districtName}>
-            {REGIONS.find((region) => region.id === item.region)?.name}
-          </Text>
-          <Text style={styles.meta}>메모 {item.count}</Text>
-        </View>
-      ))}
+      {sorted.slice(0, 4).map((item) => {
+        const name = REGIONS.find((region) => region.id === item.region)?.name;
+        return (
+          <Pressable
+            key={item.region}
+            accessibilityRole="button"
+            accessibilityLabel={`${name} 메모 ${item.count}개, 장소별로 보기`}
+            onPress={() => onSelect(item.region)}
+            style={({ pressed }) => [
+              styles.district,
+              styles.districtDivider,
+              pressed && styles.rowPressed,
+            ]}
+          >
+            <Text style={[styles.districtName, styles.flex]}>{name}</Text>
+            <Text style={styles.meta}>메모 {item.count}</Text>
+            <ChevronRight size={18} color={SECONDARY} strokeWidth={2} />
+          </Pressable>
+        );
+      })}
       <Text style={styles.hint}>지역을 누르면 더 가까이 보여요</Text>
     </>
   );
@@ -389,13 +383,9 @@ function IconToggle<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[styles.iconSegment, active && { backgroundColor: Palette.primary }]}
+            style={[styles.iconSegment, active && { backgroundColor: Color.bg.neutralSolid }]}
           >
-            <option.icon
-              size={18}
-              color={active ? Palette.textOnPrimary : SECONDARY}
-              strokeWidth={2}
-            />
+            <option.icon size={18} color={active ? Color.fg.onSolid : SECONDARY} strokeWidth={2} />
           </Pressable>
         );
       })}
@@ -422,12 +412,12 @@ function Segmented<T extends string>({ options, value, onChange, style }: Segmen
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, active && { backgroundColor: Palette.subtle }]}
+            style={[styles.segment, active && { backgroundColor: Color.bg.neutralWeak }]}
           >
             <Text
               style={[
                 styles.segmentLabel,
-                { color: active ? Palette.text : SECONDARY },
+                { color: active ? Color.fg.neutral : SECONDARY },
                 active && { fontFamily: Fonts.semiBold },
               ]}
             >
@@ -441,122 +431,118 @@ function Segmented<T extends string>({ options, value, onChange, style }: Segmen
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Palette.background },
+  container: { flex: 1, backgroundColor: Color.bg.layerBasement },
   mapContainer: { flex: 1, backgroundColor: MAP_BACKGROUND },
-  header: { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
+  header: { paddingHorizontal: Space.x5, paddingTop: Space.x2, gap: Space.x3_5 },
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     minHeight: 40,
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 26, letterSpacing: -0.52, color: Palette.text },
-  description: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21, color: SECONDARY },
-  fixedHeader: { backgroundColor: Palette.background, paddingBottom: 4, zIndex: 1 },
-  listIntro: { paddingHorizontal: 20, paddingTop: 10 },
+  title: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.title,
+    letterSpacing: -0.52,
+    color: Color.fg.neutral,
+  },
+  description: {
+    fontFamily: Fonts.regular,
+    ...Typography.label1,
+    lineHeight: 24,
+    color: SECONDARY,
+  },
+  fixedHeader: { backgroundColor: Color.bg.layerBasement, paddingBottom: Space.x1, zIndex: 1 },
+  listIntro: { paddingHorizontal: Space.x5, paddingTop: Space.x2_5 },
   list: { paddingBottom: TAB_BAR_SPACE },
   sectionTitle: {
     fontFamily: Fonts.semiBold,
-    fontSize: 16,
+    ...Typography.body1,
     color: SECONDARY,
-    paddingHorizontal: 20,
-    paddingTop: 28,
-    paddingBottom: 12,
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x7,
+    paddingBottom: Space.x3,
   },
   gap: { height: 14 },
   empty: {
     fontFamily: Fonts.regular,
-    fontSize: 14,
+    ...Typography.label1,
     color: SECONDARY,
     textAlign: 'center',
     paddingTop: 60,
   },
-  more: { paddingVertical: 20 },
+  more: { paddingVertical: Space.x5 },
   segmented: {
     flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-    borderRadius: 999,
-    backgroundColor: Palette.surface,
+    padding: Space.x1,
+    gap: Space.x1,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
   },
   segment: {
     flex: 1,
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: Radius.full,
   },
-  segmentLabel: { fontFamily: Fonts.regular, fontSize: 15 },
+  segmentLabel: { fontFamily: Fonts.regular, ...Typography.body2 },
   iconToggle: {
     flexDirection: 'row',
     padding: 3,
-    gap: 2,
-    borderRadius: 999,
-    backgroundColor: Palette.surface,
+    gap: Space.x0_5,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
   },
   iconSegment: {
     width: 36,
     height: 30,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyState: { alignItems: 'center', paddingTop: 160, paddingHorizontal: 20 },
+  emptyState: { alignItems: 'center', paddingTop: 160, paddingHorizontal: Space.x5 },
   emptyIcon: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: Palette.surface,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: Space.x4,
   },
-  emptyTitle: { fontFamily: Fonts.semiBold, fontSize: 17, lineHeight: 26, color: Palette.text },
+  emptyTitle: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.headline,
+    lineHeight: 28,
+    color: Color.fg.neutral,
+  },
   emptyText: {
-    marginTop: 6,
+    marginTop: Space.x1_5,
     fontFamily: Fonts.regular,
-    fontSize: 14,
-    lineHeight: 21,
+    ...Typography.label1,
+    lineHeight: 24,
     color: SECONDARY,
     textAlign: 'center',
   },
   emptyButton: {
-    marginTop: 20,
+    marginTop: Space.x5,
     height: 40,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    backgroundColor: Palette.primary,
+    paddingHorizontal: Space.x5,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.neutralSolid,
     justifyContent: 'center',
   },
-  emptyButtonLabel: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.textOnPrimary },
-  card: {
-    marginHorizontal: 20,
-    backgroundColor: Palette.surface,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 12,
-  },
-  pressed: { opacity: 0.7 },
+  emptyButtonLabel: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.onSolid },
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
+    gap: Space.x2,
   },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  placeText: { fontFamily: Fonts.regular, fontSize: 14, color: SECONDARY, flexShrink: 1 },
-  chip: {
-    backgroundColor: Palette.brandSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  chipText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
-  chipMuted: { backgroundColor: Palette.subtle },
-  chipTextMuted: { color: SECONDARY },
-  body: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
-  meta: { fontFamily: Fonts.regular, fontSize: 13, color: SECONDARY },
+  place: { flexDirection: 'row', alignItems: 'center', gap: Space.x1, flexShrink: 1 },
+  placeText: { fontFamily: Fonts.regular, ...Typography.label1, color: SECONDARY, flexShrink: 1 },
+  meta: { fontFamily: Fonts.regular, ...Typography.label2, color: SECONDARY },
   bottom: {
     position: 'absolute',
     left: 20,
@@ -565,19 +551,27 @@ const styles = StyleSheet.create({
     bottom: 100,
   },
   regionCard: {
-    backgroundColor: Palette.surface,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 12,
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    paddingHorizontal: Space.x5,
+    paddingVertical: Space.x4_5,
+    gap: Space.x3,
   },
   district: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    gap: Space.x2,
+    paddingVertical: Space.x2_5,
   },
+  flex: { flex: 1 },
+  rowPressed: { opacity: 0.6 },
   districtDivider: { borderBottomWidth: 1, borderBottomColor: DIVIDER },
-  districtName: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: Palette.text },
-  hint: { fontFamily: Fonts.regular, fontSize: 13, color: SECONDARY },
+  districtName: {
+    fontFamily: Fonts.regular,
+    ...Typography.body1,
+    lineHeight: 26,
+    color: Color.fg.neutral,
+  },
+  hint: { fontFamily: Fonts.regular, ...Typography.label2, color: SECONDARY },
 });

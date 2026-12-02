@@ -219,6 +219,13 @@ export function createApiClient(options: {
       await request(`/memos/${encodeURIComponent(memoId)}`, { method: 'DELETE' });
     },
 
+    /** 내 답장 삭제 */
+    async deleteReply(memoId: string, replyId: string) {
+      await request(`/memos/${encodeURIComponent(memoId)}/replies/${encodeURIComponent(replyId)}`, {
+        method: 'DELETE',
+      });
+    },
+
     /** 내가 있는 격자의 메모 목록. 격자 ID와 위치는 본문으로만 보냅니다. */
     async listInCell(input: {
       gridId: string;

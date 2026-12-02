@@ -1,4 +1,4 @@
-import { Colors, Palette } from '@/constants/theme';
+import { Color } from '@/constants/theme';
 import { DISTRICT_LABELS } from '@/lib/korea-district-labels';
 
 /**
@@ -247,7 +247,7 @@ export function buildMapLibreMapHtml(): string {
     height: 18px;
     border: 3px solid #fff;
     border-radius: 50%;
-    background: ${Colors.brand};
+    background: ${Color.bg.brandSolid};
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
   /*
@@ -263,12 +263,12 @@ export function buildMapLibreMapHtml(): string {
     padding: 0 12px;
     border-radius: 17px;
     background: ${MEMO_PIN_LOCKED};
-    color: ${Palette.textSecondary};
+    color: ${Color.fg.neutralMuted};
     font: 600 15px/26px -apple-system, sans-serif;
   }
   .memo-pin svg { width: 16px; height: 16px; }
   .memo-pin.open {
-    background: ${Colors.brand};
+    background: ${Color.bg.brandSolid};
     color: #fff;
     border: 2px solid #fff;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -280,13 +280,13 @@ export function buildMapLibreMapHtml(): string {
     height: 36px;
     border: 2px solid #fff;
     border-radius: 18px;
-    background: ${Palette.question};
-    color: ${Palette.questionText};
+    background: ${Color.bg.question};
+    color: ${Color.fg.question};
     font: 600 18px/32px -apple-system, sans-serif;
     text-align: center;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   }
-  .memo-pin.pending { background: #fff; color: ${Colors.brand}; border: 1.5px dashed ${Colors.brand}; }
+  .memo-pin.pending { background: #fff; color: ${Color.fg.brandVivid}; border: 1.5px dashed ${Color.stroke.brand}; }
 </style>
 </head>
 <body>
@@ -374,11 +374,11 @@ export function buildMapLibreMapHtml(): string {
       });
       map.addLayer({
         id: 'grid-cell-fill', type: 'fill', source: 'grid-cell', minzoom: ${GRID_MIN_ZOOM},
-        paint: { 'fill-color': '${Colors.brand}', 'fill-opacity': 0.1 },
+        paint: { 'fill-color': '${Color.bg.brandSolid}', 'fill-opacity': 0.1 },
       });
       map.addLayer({
         id: 'grid-cell-line', type: 'line', source: 'grid-cell', minzoom: ${GRID_MIN_ZOOM},
-        paint: { 'line-color': '${Colors.brand}', 'line-opacity': 0.8, 'line-width': 2 },
+        paint: { 'line-color': '${Color.stroke.brand}', 'line-opacity': 0.8, 'line-width': 2 },
       });
       map.addSource('echo-rings', { type: 'geojson', data: EMPTY });
       for (var w = 0; w < WAVE.count; w++) {
@@ -388,7 +388,7 @@ export function buildMapLibreMapHtml(): string {
           id: 'echo-wave-' + w, type: 'circle', source: 'echo-rings', minzoom: ${GRID_MIN_ZOOM},
           paint: {
             'circle-radius': still ? WAVE.to / 2 : 0,
-            'circle-color': '${Colors.brand}',
+            'circle-color': '${Color.bg.brandSolid}',
             'circle-opacity': still ? WAVE.opacity * 2 : 0,
             'circle-pitch-alignment': 'map',
           },

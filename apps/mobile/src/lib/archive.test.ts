@@ -5,6 +5,7 @@ import {
   dayTitle,
   footerLabel,
   groupBy,
+  itemsInPlace,
   monthTitle,
   remainingLabel,
   summarizeRegions,
@@ -81,6 +82,18 @@ describe('아카이브 화면 계산', () => {
     expect(footerLabel(item({ kind: 'scrap', mine: true, date: '2026-11-14' }), NOW)).toBe(
       '내 메모 · 오늘',
     );
+  });
+
+  it('지도에서 고른 장소의 메모만 고르고, 검토 중과 다른 시·도의 같은 이름은 뺀다', () => {
+    const items = [
+      item({ id: '1', placeName: '중구' }),
+      item({ id: '2', placeName: '마포구' }),
+      item({ id: '3', placeName: '중구', status: 'review' }),
+      item({ id: '4', region: 'busan', placeName: '중구' }),
+      item({ id: '5', placeName: null }),
+    ];
+    expect(itemsInPlace(items, 'seoul', '중구').map((x) => x.id)).toEqual(['1']);
+    expect(itemsInPlace(items, 'seoul', '알 수 없는 곳').map((x) => x.id)).toEqual(['5']);
   });
 
   it('전국 지도용으로 시·도와 구별로 세고, 검토 중은 뺀다', () => {

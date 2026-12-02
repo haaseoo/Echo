@@ -10,7 +10,7 @@ import {
   SettingsScreen,
   settingsText,
 } from '@/components/settings';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { useLocationPermission } from '@/hooks/use-location-permission';
 
 export default function LocationSettingsScreen() {
@@ -64,11 +64,11 @@ export default function LocationSettingsScreen() {
 const styles = StyleSheet.create({
   statusTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   badge: {
-    backgroundColor: Palette.brandSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: Color.bg.brandWeak,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x2_5,
+    paddingVertical: Space.x1,
   },
-  badgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
-  lines: { gap: 12 },
+  badgeText: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.brand },
+  lines: { gap: Space.x3 },
 });

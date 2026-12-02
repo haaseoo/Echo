@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import pretendardRegular from '@/assets/fonts/Pretendard-Regular.otf';
 import pretendardSemiBold from '@/assets/fonts/Pretendard-SemiBold.otf';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts } from '@/constants/theme';
 import { sessionStore } from '@/lib/session';
 import { secureSessionStorage } from '@/lib/session-storage';
 
@@ -43,7 +43,7 @@ export default function RootLayout() {
               sheetGrabberVisible: true,
               sheetCornerRadius: 38,
               // 시트가 비워 두는 맨 아래 띠도 내용과 같은 바탕색으로 칠합니다.
-              contentStyle: { backgroundColor: Palette.background },
+              contentStyle: { backgroundColor: Color.bg.layerBasement },
             }}
           />
           {/* 이 칸의 메모: 화면 절반을 가리는 시트, 끌어 올리면 크게 (피그마 「이 칸의 메모 (v2)」) */}
@@ -55,7 +55,19 @@ export default function RootLayout() {
               sheetGrabberVisible: true,
               sheetCornerRadius: 38,
               sheetExpandsWhenScrolledToEdge: true,
-              contentStyle: { backgroundColor: Palette.background },
+              contentStyle: { backgroundColor: Color.bg.sheetGlass },
+            }}
+          />
+          {/* 물음표 핀 시트: 칸 메모 시트처럼 절반으로 올라오고, 끌어 올리면 답을 모두 봄 */}
+          <Stack.Screen
+            name="question"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.5, 1],
+              sheetExpandsWhenScrolledToEdge: true,
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 38,
+              contentStyle: { backgroundColor: Color.bg.sheetGlass },
             }}
           />
           <Stack.Screen name="memo" options={{ presentation: 'modal' }} />

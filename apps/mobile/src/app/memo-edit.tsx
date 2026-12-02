@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { PrimaryButton, SettingsScreen } from '@/components/settings';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { api, ApiRequestError } from '@/lib/api';
 import { editErrorMessage } from '@/lib/memo-messages';
 
@@ -75,7 +75,7 @@ export default function MemoEditScreen() {
             style={styles.input}
             accessibilityLabel="메모 내용"
           />
-          <Text style={[styles.count, length > MEMO_MAX_LENGTH && { color: Palette.error }]}>
+          <Text style={[styles.count, length > MEMO_MAX_LENGTH && { color: Color.fg.critical }]}>
             {length}/{MEMO_MAX_LENGTH}
           </Text>
         </View>
@@ -86,19 +86,24 @@ export default function MemoEditScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 8 },
+  card: {
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    padding: Space.x5,
+    gap: Space.x2,
+  },
   input: {
     minHeight: 120,
     fontFamily: Fonts.regular,
-    fontSize: 17,
-    lineHeight: 27,
-    color: Palette.text,
+    ...Typography.headline,
+    lineHeight: 29,
+    color: Color.fg.neutral,
     textAlignVertical: 'top',
   },
   count: {
     alignSelf: 'flex-end',
     fontFamily: Fonts.regular,
-    fontSize: 13,
-    color: Palette.textSecondary,
+    ...Typography.label2,
+    color: Color.fg.neutralMuted,
   },
 });

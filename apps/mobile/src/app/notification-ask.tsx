@@ -3,7 +3,7 @@ import { MessageCircle } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton, TextButton } from '@/components/settings';
-import { Fonts, Palette } from '@/constants/theme';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 
 /**
  * 첫 메모 게시 후 - 알림 요청 시트 (피그마 「첫 메모 게시 후 - 알림 요청 (v2)」).
@@ -51,51 +51,51 @@ export default function NotificationAskScreen() {
 
 const styles = StyleSheet.create({
   sheet: {
-    backgroundColor: Palette.background,
-    paddingHorizontal: 20,
-    paddingTop: 28,
+    backgroundColor: Color.bg.layerBasement,
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x7,
     // iOS 시트가 아래 안전 영역을 따로 비워 두므로 여기서는 더하지 않습니다 (2026-11-27 요청: 아래 여백 없애기).
-    paddingBottom: 4,
-    gap: 20,
+    paddingBottom: Space.x1,
+    gap: Space.x5,
   },
   sample: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingLeft: 10,
-    paddingRight: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: Palette.surface,
+    gap: Space.x3,
+    paddingLeft: Space.x2_5,
+    paddingRight: Space.x4_5,
+    paddingVertical: Space.x2_5,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.layerDefault,
   },
   sampleIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: Palette.green,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.brandSolid,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sampleText: { flex: 1, gap: 2 },
+  sampleText: { flex: 1, gap: Space.x0_5 },
   sampleTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sampleTitle: { fontFamily: Fonts.semiBold, fontSize: 14, color: Palette.text },
-  sampleTime: { fontFamily: Fonts.regular, fontSize: 11, color: Palette.textSecondary },
-  sampleBody: { fontFamily: Fonts.regular, fontSize: 12, color: Palette.textSecondary },
-  text: { gap: 12 },
+  sampleTitle: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.neutral },
+  sampleTime: { fontFamily: Fonts.regular, ...Typography.caption2, color: Color.fg.neutralMuted },
+  sampleBody: { fontFamily: Fonts.regular, ...Typography.caption1, color: Color.fg.neutralMuted },
+  text: { gap: Space.x3 },
   title: {
     fontFamily: Fonts.semiBold,
-    fontSize: 26,
+    ...Typography.title,
     lineHeight: 34,
     letterSpacing: -0.52,
-    color: Palette.text,
+    color: Color.fg.neutral,
   },
   description: {
     fontFamily: Fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Palette.textSecondary,
+    ...Typography.body2,
+    lineHeight: 25,
+    color: Color.fg.neutralMuted,
   },
   // 시트 크기는 그대로 두고 버튼만 바닥 쪽으로 내립니다 (2026-11-27 요청).
   // 위로 띄운 만큼 아래 여백을 줄여(음수 margin) fitToContents가 재는 높이는 같습니다.
-  actions: { gap: 8, alignItems: 'stretch', marginTop: 16, marginBottom: -16 },
+  actions: { gap: Space.x2, alignItems: 'stretch', marginTop: Space.x4, marginBottom: -16 },
 });

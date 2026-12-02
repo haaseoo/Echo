@@ -1,6 +1,6 @@
 import { cellOf, type LocationInput, type Memo } from '@echo/shared';
 import { useNavigation, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
+
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Fonts, Palette } from '@/constants/theme';
+import { CloseButton } from '@/components/close-button';
+import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { getFreshLocation } from '@/lib/fresh-location';
 import { dayLabel } from '@/lib/dates';
 import { api, ApiRequestError } from '@/lib/api';
@@ -147,23 +148,14 @@ export default function CellScreen() {
           <Text style={[styles.title, styles.flex]} accessibilityRole="header">
             여기 남겨진 메모{count}
           </Text>
-          {expanded && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="닫기"
-              onPress={() => router.back()}
-              style={styles.close}
-            >
-              <X size={22} color={Palette.text} strokeWidth={2} />
-            </Pressable>
-          )}
+          {expanded && <CloseButton onPress={() => router.back()} />}
         </View>
         <Text style={styles.caption}>가까이 있을 때만 볼 수 있어요</Text>
       </View>
 
       {state.phase === 'loading' && (
         <View style={[styles.center, { paddingBottom: insets.bottom }]}>
-          <ActivityIndicator color={Palette.green} />
+          <ActivityIndicator color={Color.fg.brandVivid} />
           <Text style={styles.caption}>위치를 확인하고 있어요.</Text>
         </View>
       )}
@@ -191,9 +183,13 @@ export default function CellScreen() {
           contentInsetAdjustmentBehavior="never"
           data={state.items}
           keyExtractor={(memo) => memo.id}
-          contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
+          contentContainerStyle={[styles.list, { paddingBottom: Space.x8 + insets.bottom }]}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Palette.green} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={Color.fg.brandVivid}
+            />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -201,7 +197,7 @@ export default function CellScreen() {
             <Text style={[styles.caption, styles.centerText]}>여기 남아 있는 메모가 없어요.</Text>
           }
           ListFooterComponent={
-            loadingMore ? <ActivityIndicator color={Palette.green} /> : undefined
+            loadingMore ? <ActivityIndicator color={Color.fg.brandVivid} /> : undefined
           }
           renderItem={({ item }) => (
             <Pressable
@@ -212,7 +208,17 @@ export default function CellScreen() {
             >
               {/* 피그마 「이 칸의 메모 (시트)」: 닉네임·날짜·남은 시간을 위에. 답장·반응 수는 보여 주지 않음 */}
               <View style={styles.meta}>
-                <Text style={styles.caption} numberOfLines={1}>
+                {/* 물음표 핀 질문에 단 답이면 닉네임 앞에 노랑 ?만 붙입니다. 질문 문장은 상세에서 봅니다. */}
+                {item.question && (
+                  <View
+                    style={styles.questionMark}
+                    accessible
+                    accessibilityLabel={`${item.question.placeName} 질문에 단 답`}
+                  >
+                    <Text style={styles.questionMarkText}>?</Text>
+                  </View>
+                )}
+                <Text style={[styles.caption, styles.flex]} numberOfLines={1}>
                   {[item.nickname, dayLabel(item.createdDate, new Date())]
                     .concat(item.isMine ? ['내 메모'] : [])
                     .concat(item.edited ? ['수정됨'] : [])
@@ -222,11 +228,6 @@ export default function CellScreen() {
                   <Text style={styles.badgeText}>{remainingLabel(item.expiresAt, now)}</Text>
                 </View>
               </View>
-              {item.question && (
-                <Text style={styles.questionLine} numberOfLines={1}>
-                  {item.question.placeName} · {item.question.body}
-                </Text>
-              )}
               <Text style={styles.body}>{item.body}</Text>
             </Pressable>
           )}
@@ -239,49 +240,78 @@ export default function CellScreen() {
 const styles = StyleSheet.create({
   // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14)
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 28,
-    paddingBottom: 14,
-    gap: 4,
-    backgroundColor: Palette.background,
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x7,
+    paddingBottom: Space.x3_5,
+    gap: Space.x1,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Space.x3 },
   flex: { flex: 1 },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Palette.surface,
+  title: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.heading2,
+    lineHeight: 34,
+    color: Color.fg.neutral,
+  },
+  caption: {
+    fontFamily: Fonts.regular,
+    ...Typography.label2,
+    lineHeight: 23,
+    color: Color.fg.neutralMuted,
+  },
+  body: {
+    fontFamily: Fonts.regular,
+    ...Typography.headline,
+    lineHeight: 29,
+    color: Color.fg.neutral,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.x4,
+    padding: Space.x6,
+  },
+  centerText: { textAlign: 'center' },
+  retry: {
+    backgroundColor: Color.bg.neutralSolid,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x5,
+    paddingVertical: Space.x2_5,
+  },
+  retryLabel: { fontFamily: Fonts.semiBold, ...Typography.body2, color: Color.fg.onSolid },
+  list: { paddingHorizontal: Space.x4, gap: Space.x2_5 },
+  card: {
+    backgroundColor: Color.bg.layerDefault,
+    borderRadius: Radius.card,
+    padding: Space.x5,
+    gap: Space.x3,
+  },
+  questionMark: {
+    width: 22,
+    height: 22,
+    borderRadius: Radius.full,
+    backgroundColor: Color.bg.question,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontFamily: Fonts.semiBold, fontSize: 22, lineHeight: 34, color: Palette.text },
-  caption: {
-    fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
-    color: Palette.textSecondary,
+  questionMarkText: {
+    fontFamily: Fonts.semiBold,
+    ...Typography.caption1,
+    color: Color.fg.question,
   },
-  body: { fontFamily: Fonts.regular, fontSize: 17, lineHeight: 27, color: Palette.text },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  centerText: { textAlign: 'center' },
-  retry: {
-    backgroundColor: Palette.primary,
-    borderRadius: 999,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.x2,
   },
-  retryLabel: { fontFamily: Fonts.semiBold, fontSize: 15, color: Palette.textOnPrimary },
-  list: { paddingHorizontal: 16, gap: 10 },
-  card: { backgroundColor: Palette.surface, borderRadius: 24, padding: 20, gap: 12 },
-  questionLine: { fontFamily: Fonts.semiBold, fontSize: 13, color: Palette.textSecondary },
-  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   badge: {
-    backgroundColor: Palette.brandSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: Color.bg.brandWeak,
+    borderRadius: Radius.full,
+    paddingHorizontal: Space.x2_5,
+    paddingVertical: Space.x1,
   },
-  badgeText: { fontFamily: Fonts.semiBold, fontSize: 12, color: Palette.textBrand },
+  badgeText: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.brand },
   pressed: { opacity: 0.6 },
 });
