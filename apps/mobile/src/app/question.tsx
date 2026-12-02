@@ -256,9 +256,9 @@ export default function QuestionScreen() {
 // 글자 크기·카드 모양은 칸 메모 시트(cell.tsx)와 같습니다.
 const styles = StyleSheet.create({
   expandedBackground: { backgroundColor: Color.bg.layerBasement },
-  close: { position: 'absolute', top: CLOSE_BUTTON_TOP, right: Space.x5 },
-  // 닫기 버튼이 보일 때 머리 글자가 그 아래로 들어가지 않게 비워 둡니다.
-  headerWithClose: { paddingRight: Space.x5 + CLOSE_BUTTON_SIZE + Space.x3 },
+  close: { position: 'absolute', top: CLOSE_BUTTON_TOP, left: Space.x5 },
+  // 닫기 버튼이 보일 때 머리 글자를 버튼 아래로 내립니다.
+  headerWithClose: { paddingTop: CLOSE_BUTTON_TOP + CLOSE_BUTTON_SIZE + Space.x3 },
   header: {
     paddingHorizontal: Space.x5,
     paddingTop: Space.x7,

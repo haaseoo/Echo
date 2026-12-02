@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.bg.layerBasement },
   header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
     paddingHorizontal: Space.x5,
     paddingTop: Space.x3,
   },

@@ -9,7 +9,7 @@ import { Color, Radius, Space } from '@/constants/theme';
  * - card: 흰 카드 안의 32 연회색 원 (지도 안내 카드, 질문 카드)
  * 아이콘 크기·색·굵기는 둘 다 같습니다.
  *
- * 시트·화면의 닫기 버튼은 모두 우측 상단 같은 자리에 둡니다 (손잡이 13 + 12 아래, 오른쪽 20).
+ * 시트·화면의 닫기 버튼은 모두 좌측 상단 같은 자리에 둡니다 (손잡이 13 + 12 아래, 왼쪽 20).
  */
 export const CLOSE_BUTTON_TOP = Space.x2 + 5 + Space.x3;
 export const CLOSE_BUTTON_SIZE = 44;

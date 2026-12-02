@@ -573,8 +573,9 @@ function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void 
     <>
       <SheetHandle />
       <View style={styles.header}>
-        {/* 닫기는 모든 화면에서 우측 상단. 더보기는 왼쪽에 둡니다. */}
-        {onMore ? (
+        {/* 닫기는 모든 화면에서 좌측 상단. 더보기는 오른쪽에 둡니다. */}
+        <CloseButton onPress={onClose} />
+        {onMore && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="메모 더보기"
@@ -583,10 +584,7 @@ function Header({ onClose, onMore }: { onClose: () => void; onMore?: () => void 
           >
             <Ellipsis size={22} color={Color.fg.neutral} strokeWidth={2} />
           </Pressable>
-        ) : (
-          <View />
         )}
-        <CloseButton onPress={onClose} />
       </View>
     </>
   );

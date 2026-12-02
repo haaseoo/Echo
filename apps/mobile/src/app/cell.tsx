@@ -245,9 +245,9 @@ export default function CellScreen() {
 
 const styles = StyleSheet.create({
   expandedBackground: { backgroundColor: Color.bg.layerBasement },
-  close: { position: 'absolute', top: CLOSE_BUTTON_TOP, right: Space.x5 },
-  // 닫기 버튼이 보일 때 머리 글자가 그 아래로 들어가지 않게 비워 둡니다.
-  headerWithClose: { paddingRight: Space.x5 + CLOSE_BUTTON_SIZE + Space.x3 },
+  close: { position: 'absolute', top: CLOSE_BUTTON_TOP, left: Space.x5 },
+  // 닫기 버튼이 보일 때 머리 글자를 버튼 아래로 내립니다.
+  headerWithClose: { paddingTop: CLOSE_BUTTON_TOP + CLOSE_BUTTON_SIZE + Space.x3 },
   // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14)
   header: {
     paddingHorizontal: Space.x5,
