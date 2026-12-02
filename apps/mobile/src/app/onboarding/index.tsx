@@ -39,8 +39,8 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
 
   const afterLogin = async () => {
-    // 로그인 다음에는 위치 → 알림 안내 순서로 이어집니다.
-    router.replace('/onboarding/location');
+    // 로그인 다음에는 서비스 소개 → 위치 안내 순서로 이어집니다. 알림은 첫 메모 게시 후에 묻습니다.
+    router.replace('/onboarding/intro');
   };
 
   const devLogin = async () => {
