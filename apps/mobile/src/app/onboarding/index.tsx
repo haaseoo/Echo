@@ -10,8 +10,6 @@ import { clearKakaoSession, getKakaoAccessToken, KakaoNotConfiguredError } from 
 import { clearNaverSession, getNaverAccessToken, NaverNotConfiguredError } from '@/lib/naver-login';
 import { isLoginCancelled, loginErrorKind, loginFailureMessage } from '@/lib/social-login';
 
-const DEV_ACCOUNT_NAME = 'tester';
-
 /** 제공자별 앱 로그인. 서버에는 제공자 SDK가 준 액세스 토큰만 보냅니다. */
 const PROVIDERS = {
   kakao: {
@@ -32,7 +30,7 @@ const PROVIDERS = {
 
 /**
  * 시작하기 - 로그인 (피그마 「로그인」).
- * 카카오·네이버 앱 로그인과, 개발 빌드에서는 개발용 계정으로 들어갈 수 있습니다.
+ * 카카오·네이버 앱 로그인과, 개발 빌드에서는 새 테스트 계정으로 들어갈 수 있습니다.
  */
 export default function LoginScreen() {
   const router = useRouter();
@@ -43,10 +41,11 @@ export default function LoginScreen() {
     router.replace('/onboarding/intro');
   };
 
+  /** 개발 빌드 전용: 누를 때마다 빈 계정을 새로 만듭니다 (사용성 평가에서 참가자마다 새로 시작). */
   const devLogin = async () => {
     setBusy(true);
     try {
-      await api.devLogin(DEV_ACCOUNT_NAME);
+      await api.devLogin(`p-${Date.now().toString(36)}`);
       await afterLogin();
     } catch (err) {
       const notEnabled = err instanceof ApiRequestError && err.status === 404;
@@ -126,7 +125,7 @@ export default function LoginScreen() {
             style={[styles.social, { backgroundColor: Color.bg.neutralSolid }]}
           >
             <Text style={[styles.socialLabel, { color: '#FFFFFF' }]}>
-              {busy ? '들어가는 중…' : '개발용 계정으로 계속하기'}
+              {busy ? '들어가는 중…' : '새 테스트 계정으로 시작하기'}
             </Text>
           </Pressable>
         )}

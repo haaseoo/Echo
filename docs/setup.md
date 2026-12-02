@@ -40,7 +40,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 `GEMINI_API_KEY`가 비어 있으면 AI 판정을 할 수 없어 모든 메모가 보류됩니다. `KAKAO_APP_ID`가 비어 있으면 카카오 로그인을 거절합니다.
 
-소셜 로그인 키 없이 앱에서 메모 작성을 확인하려면 `DEV_LOGIN_ENABLED=true`로 둡니다. Gemini 키 없이 게시까지 확인하려면 `DEV_AUTO_PUBLISH=true`도 둡니다(규칙 필터만 통과하면 공개). 작성 화면에 `개발용 계정으로 로그인` 버튼이 나타납니다(개발 빌드에서만). 운영 서버에서는 켜지 않습니다.
+소셜 로그인 키 없이 앱에서 메모 작성을 확인하려면 `DEV_LOGIN_ENABLED=true`로 둡니다. Gemini 키 없이 게시까지 확인하려면 `DEV_AUTO_PUBLISH=true`도 둡니다(규칙 필터만 통과하면 공개). 로그인 화면에 `새 테스트 계정으로 시작하기` 버튼이 나타나고, 누를 때마다 빈 계정이 새로 만들어집니다(개발 빌드에서만). 운영 서버에서는 켜지 않습니다.
 
 ## 3. DB와 서버 실행
 
