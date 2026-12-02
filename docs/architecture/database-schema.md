@@ -79,7 +79,7 @@ PK `(memo_id, user_id, kind)`로 한 사람이 종류마다 1개씩, 세 종류�
 
 ### `review_queue`
 
-보류된 메모와 수정본의 비공개 검토함. 일반 사용자 API로 조회하지 않고, 예외로 작성자 본인의 아카이브 목록에만 검토 중인 새 메모(`kind = memo`)의 본문을 보여 줍니다(검토 사유는 주지 않음). 수정본(`memo_edit`)은 본문을 주지 않고, 그 메모의 마지막 공개 수정 이후에 쌓인 미처리 수정본이 있으면 원래 메모 항목에 `editInReview`만 표시합니다. 운영자 처리 결과는 `resolved_at`, `resolution`에 기록합니다(운영 도구는 2단계).
+보류된 메모와 수정본의 비공개 검토함. 일반 사용자 API로 조회하지 않고, 예외로 작성자 본인의 아카이브 목록에만 검토 중인 새 메모(`kind = memo`)의 본문을 보여 줍니다(검토 사유는 주지 않음). 수정본(`memo_edit`)은 본문을 주지 않고, 그 메모의 마지막 공개 수정 이후에 쌓인 미처리 수정본이 있으면 원래 메모 항목에 `editInReview`만 표시합니다. 운영자 처리 결과는 `resolved_at`, `resolution`에 기록합니다. `resolution`은 `approved`(승인해 공개), `rejected`(반려), `stale`(원본 만료·작성자 탈퇴로 공개하지 않고 닫음), `superseded`(더 새 수정본으로 대체) 중 하나입니다. 처리는 `pnpm review` 명령어로 합니다(`apps/api/src/review/service.ts`).
 
 ### `moderation_logs`
 

@@ -543,6 +543,33 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/ScrapResult' }
 
+  /memos/{memoId}/replies/{replyId}:
+    delete:
+      tags: [threads]
+      summary: 답장 삭제
+      description: |
+        내가 쓴 답장만 지웁니다. 위치 확인은 필요 없습니다.
+        그 답장에 달린 다른 사람의 답장을 남기기 위해 숨김 처리하며, 목록·답장 수에서 빠집니다.
+        달린 답장의 대상 요약은 "볼 수 없는 답장이에요."로 보입니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+        - name: replyId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: 삭제됨 }
+        '403':
+          description: FORBIDDEN (내 답장이 아님)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: REPLY_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /memos/{memoId}/reaction:
     put:
       tags: [threads]
