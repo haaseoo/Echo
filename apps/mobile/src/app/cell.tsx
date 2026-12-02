@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CloseButton } from '@/components/close-button';
+import { CLOSE_BUTTON_SIZE, CLOSE_BUTTON_TOP, CloseButton } from '@/components/close-button';
 import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { getFreshLocation } from '@/lib/fresh-location';
 import { dayLabel } from '@/lib/dates';
@@ -47,16 +47,19 @@ export default function CellScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  // 시트를 맨 위(전체 높이)까지 올렸을 때만 닫기 버튼을 보입니다. 절반일 때는 아래로 내려 닫습니다.
+  // 시트를 맨 위(전체 높이)까지 올렸을 때만 닫기 버튼을 보입니다. 4/7 높이일 때는 아래로 내려 닫습니다.
   const [expanded, setExpanded] = useState(false);
   useEffect(
     () =>
-      // native-stack의 시트 높이 변경 이벤트. index는 sheetAllowedDetents([0.5, 1])의 위치입니다.
+      // native-stack의 시트 높이 변경 이벤트. index는 sheetAllowedDetents([4/7, 1])의 위치입니다.
       (navigation as unknown as SheetEvents).addListener('sheetDetentChange', (event) =>
         setExpanded(event.data.index === 1),
       ),
     [navigation],
   );
+  // 끝까지 올리면 iOS가 시트를 흰색으로 바꿔 흰 카드와 구별되지 않으므로, 예전처럼 회색 바탕을 깝니다.
+  // 시트 안에 화면 요소를 더 넣거나 화면 옵션을 바꾸면 시트 배치가 흔들리므로, 머리와 목록에 직접 칠합니다.
+  const expandedBackground = expanded && styles.expandedBackground;
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -135,33 +138,36 @@ export default function CellScreen() {
       ? ` ${state.items.length}개${state.nextCursor ? ' 이상' : ''}`
       : '';
 
-  // 화면 절반을 가리는 시트입니다 (app/_layout.tsx의 formSheet). 위로 끌어 올리면 크게, 아래로 내리면 닫힙니다.
+  // 화면 4/7을 가리는 시트입니다 (app/_layout.tsx의 formSheet). 위로 끌어 올리면 크게, 아래로 내리면 닫힙니다.
   // 손잡이는 시스템이 그리고, 닫기 버튼은 두지 않습니다.
   //
   // 머리와 목록을 감싸는 View 없이 그대로 둡니다. react-native-screens는 시트 안의 [머리, 목록] 구조만
-  // 알아보고 목록 높이를 지금 시트 높이(절반·전체)에 맞춥니다. 감싸면 목록이 시트보다 길게 잡혀,
+  // 알아보고 목록 높이를 지금 시트 높이(4/7·전체)에 맞춥니다. 감싸면 목록이 시트보다 길게 잡혀,
   // 만졌을 때 메모가 머리 뒤로 올라가 가려집니다. 머리는 하나의 화면 요소로 남도록 collapsable={false}를 줍니다.
   return (
     <>
-      <View style={styles.header} collapsable={false}>
+      <View
+        style={[styles.header, expandedBackground, expanded && styles.headerWithClose]}
+        collapsable={false}
+      >
         <View style={styles.titleRow}>
           <Text style={[styles.title, styles.flex]} accessibilityRole="header">
             여기 남겨진 메모{count}
           </Text>
-          {expanded && <CloseButton onPress={() => router.back()} />}
         </View>
         <Text style={styles.caption}>가까이 있을 때만 볼 수 있어요</Text>
+        {expanded && <CloseButton onPress={() => router.back()} style={styles.close} />}
       </View>
 
       {state.phase === 'loading' && (
-        <View style={[styles.center, { paddingBottom: insets.bottom }]}>
+        <View style={[styles.center, expandedBackground, { paddingBottom: insets.bottom }]}>
           <ActivityIndicator color={Color.fg.brandVivid} />
           <Text style={styles.caption}>위치를 확인하고 있어요.</Text>
         </View>
       )}
 
       {state.phase === 'error' && (
-        <View style={[styles.center, { paddingBottom: insets.bottom }]}>
+        <View style={[styles.center, expandedBackground, { paddingBottom: insets.bottom }]}>
           <Text style={[styles.body, styles.centerText]}>{state.message}</Text>
           <Pressable
             accessibilityRole="button"
@@ -179,7 +185,7 @@ export default function CellScreen() {
       {state.phase === 'ready' && (
         <FlatList
           // 당겨서 새로고침해도 목록이 제목 영역 위로 올라오지 않게, 목록을 남은 영역 안에 가둡니다.
-          style={styles.flex}
+          style={[styles.flex, expandedBackground]}
           contentInsetAdjustmentBehavior="never"
           data={state.items}
           keyExtractor={(memo) => memo.id}
@@ -238,6 +244,10 @@ export default function CellScreen() {
 }
 
 const styles = StyleSheet.create({
+  expandedBackground: { backgroundColor: Color.bg.layerBasement },
+  close: { position: 'absolute', top: CLOSE_BUTTON_TOP, right: Space.x5 },
+  // 닫기 버튼이 보일 때 머리 글자가 그 아래로 들어가지 않게 비워 둡니다.
+  headerWithClose: { paddingRight: Space.x5 + CLOSE_BUTTON_SIZE + Space.x3 },
   // 손잡이 아래 (피그마: 손잡이 8+5, 머리 위 15·아래 14)
   header: {
     paddingHorizontal: Space.x5,

@@ -317,7 +317,12 @@ function placeLabel(status: string, accuracy: number | null) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Color.bg.layerBasement },
   flex: { flex: 1 },
-  header: { paddingHorizontal: Space.x5, paddingTop: Space.x3 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x3,
+  },
   content: {
     paddingHorizontal: Space.x5,
     paddingTop: Space.x5,

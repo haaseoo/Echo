@@ -11,6 +11,9 @@ import { secureSessionStorage } from '@/lib/session-storage';
 
 // 하단 탭 묶음을 기본으로 열고, 메모 작성, 장소의 메모 목록, 메모 상세는 탭이 아닌 모달로 띄웁니다.
 // anchor: 모달(시작하기 등)을 바로 열어도 그 아래에 탭 묶음이 항상 깔리게 합니다. 없으면 모달이 첫 화면이 되어 닫을 곳이 없습니다.
+/** 지도 위 시트(칸 메모, 물음표 핀)의 높이: 처음엔 화면 4/7, 끌어 올리면 전체 */
+const MAP_SHEET_DETENTS = [4 / 7, 1];
+
 export const unstable_settings = { anchor: '(tabs)' };
 
 // 앱을 켤 때 기기에 저장된 로그인 세션을 한 번 불러옵니다. 끝날 때까지 로그인 화면 판단은 미룹니다.
@@ -46,24 +49,24 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: Color.bg.layerBasement },
             }}
           />
-          {/* 이 칸의 메모: 화면 절반을 가리는 시트, 끌어 올리면 크게 (피그마 「이 칸의 메모 (v2)」) */}
+          {/* 이 칸의 메모: 화면 4/7을 가리는 시트, 끌어 올리면 크게 (피그마 「이 칸의 메모 (v2)」). 절반보다 조금 높게 (2026-12-02) */}
           <Stack.Screen
             name="cell"
             options={{
               presentation: 'formSheet',
-              sheetAllowedDetents: [0.5, 1],
+              sheetAllowedDetents: MAP_SHEET_DETENTS,
               sheetGrabberVisible: true,
               sheetCornerRadius: 38,
               sheetExpandsWhenScrolledToEdge: true,
               contentStyle: { backgroundColor: Color.bg.sheetGlass },
             }}
           />
-          {/* 물음표 핀 시트: 칸 메모 시트처럼 절반으로 올라오고, 끌어 올리면 답을 모두 봄 */}
+          {/* 물음표 핀 시트: 처음엔 4/7로 열고, 화면이 답 3개 + 답하기 버튼이 다 보이는 높이로 맞춤(question.tsx). 끌어 올리면 답을 모두 봄 */}
           <Stack.Screen
             name="question"
             options={{
               presentation: 'formSheet',
-              sheetAllowedDetents: [0.5, 1],
+              sheetAllowedDetents: MAP_SHEET_DETENTS,
               sheetExpandsWhenScrolledToEdge: true,
               sheetGrabberVisible: true,
               sheetCornerRadius: 38,

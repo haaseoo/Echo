@@ -96,16 +96,23 @@ export default function SubmissionResultScreen() {
 
 function SheetHeader({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.header}>
+    <>
       <SheetHandle />
-      <CloseButton onPress={onPress} />
-    </View>
+      <View style={styles.header}>
+        <CloseButton onPress={onPress} />
+      </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.bg.layerBasement },
-  header: { paddingHorizontal: Space.x5, paddingTop: Space.x3 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Space.x5,
+    paddingTop: Space.x3,
+  },
   content: {
     paddingHorizontal: Space.x5,
     paddingTop: Space.x5,
