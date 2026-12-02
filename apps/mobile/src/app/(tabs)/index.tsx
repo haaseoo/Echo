@@ -2,7 +2,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { Bell, Navigation, Pencil } from 'lucide-react-native';
 import { cellOf, parseGridId } from '@echo/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoMap, type EchoMapHandle } from '@/components/echo-map';
@@ -176,10 +176,17 @@ export default function MapScreen() {
               accessibilityLabel="echo."
             />
           </GlassSurface>
-          {/* 알림 세부 화면은 아직 없어 아이콘만 둡니다. 화면이 생기면 Pressable로 감싸 연결합니다. */}
-          <GlassSurface style={styles.circle}>
-            <Bell size={20} color={Color.fg.neutral} strokeWidth={2} accessibilityLabel="알림" />
-          </GlassSurface>
+          {/* 알림 화면은 아직 없어 누르면 준비 중 안내만 띄웁니다. 화면이 생기면 여기서 연결합니다. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="알림"
+            onPress={() => Alert.alert('준비 중이에요', '알림 화면은 곧 열어 둘게요.')}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <GlassSurface style={styles.circle}>
+              <Bell size={20} color={Color.fg.neutral} strokeWidth={2} />
+            </GlassSurface>
+          </Pressable>
         </View>
         <View style={styles.cards} pointerEvents="box-none">
           {/* 카드는 한 번에 하나만. 위치 문제와 게시 안내는 늘 맨 앞이고, 나머지는 마지막에 연 카드만 남습니다. */}
