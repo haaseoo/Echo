@@ -1,4 +1,4 @@
-import type { ArchiveItem, ArchiveRegion } from '@echo/shared';
+import type { ArchiveItem, ArchiveKind, ArchiveRegion } from '@echo/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -7,7 +7,7 @@ import { ArchiveCard } from '@/components/archive-card';
 import { SettingsScreen } from '@/components/settings';
 import { Color, Fonts, Space, Typography } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { dayTitle, groupBy, itemsInPlace } from '@/lib/archive';
+import { dayTitle, groupBy, itemsInPlace, monthTitle } from '@/lib/archive';
 import { REGIONS } from '@/lib/korea-map';
 
 /** 아카이브 지도와 같은 범위까지만 받습니다 (50개 × 10쪽). */
@@ -15,12 +15,13 @@ const PAGE_SIZE = 50;
 const MAX_PAGES = 10;
 
 /**
- * 아카이브 지도에서 고른 장소(예: 경기 › 만안구)에 내가 남긴 메모 목록.
+ * 아카이브 지도에서 고른 장소(예: 경기 › 만안구)의 내 메모 또는 스크랩 목록.
  * 공개 중인 메모는 눌러서 상세로 갑니다. 서버의 개인 보관함 API만 씁니다.
  */
 export default function ArchivePlaceScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ region?: string; place?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; region?: string; place?: string }>();
+  const kind: ArchiveKind = params.kind === 'scrap' ? 'scrap' : 'own';
   const region = REGIONS.find((item) => item.id === params.region);
   const place = params.place ?? '';
 
@@ -38,7 +39,7 @@ export default function ArchivePlaceScreen() {
           const loaded: ArchiveItem[] = [];
           let cursor: string | undefined;
           for (let page = 0; page < MAX_PAGES; page += 1) {
-            const result = await api.listArchive('own', cursor, PAGE_SIZE);
+            const result = await api.listArchive(kind, cursor, PAGE_SIZE);
             loaded.push(...result.items);
             cursor = result.nextCursor ?? undefined;
             if (!cursor) break;
@@ -51,7 +52,7 @@ export default function ArchivePlaceScreen() {
           setState((previous) => (previous === 'ready' ? 'ready' : 'error'));
         }
       })();
-    }, [region, place]),
+    }, [kind, region, place]),
   );
 
   const openMemo = (item: ArchiveItem) => {
@@ -59,13 +60,16 @@ export default function ArchivePlaceScreen() {
   };
 
   const now = new Date();
-  const sections = groupBy(items, (item) => dayTitle(item.date, now));
+  // 아카이브 목록과 같게: 내 메모는 날짜별, 스크랩은 달별로 묶습니다.
+  const sections = groupBy(items, (item) =>
+    kind === 'own' ? dayTitle(item.date, now) : monthTitle(item.date, now),
+  );
 
   return (
     <SettingsScreen title={place || '장소'}>
       <Text style={styles.summary}>
         {region?.name ?? ''}
-        {state === 'ready' ? ` · 내 메모 ${items.length}` : ''}
+        {state === 'ready' ? ` · ${kind === 'own' ? '내 메모' : '스크랩'} ${items.length}` : ''}
       </Text>
       {!region ? (
         <Text style={styles.message}>장소를 찾지 못했어요.</Text>
@@ -74,7 +78,9 @@ export default function ArchivePlaceScreen() {
       ) : state === 'error' ? (
         <Text style={styles.message}>불러오지 못했어요. 다시 들어와 주세요.</Text>
       ) : items.length === 0 ? (
-        <Text style={styles.message}>이곳에 남긴 메모가 없어요.</Text>
+        <Text style={styles.message}>
+          {kind === 'own' ? '이곳에 남긴 메모가 없어요.' : '이곳에서 스크랩한 메모가 없어요.'}
+        </Text>
       ) : (
         sections.map((section) => (
           <Fragment key={section.title}>

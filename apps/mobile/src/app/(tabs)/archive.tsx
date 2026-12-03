@@ -36,7 +36,7 @@ const DIVIDER = Color.stroke.neutral;
 const MAP_BACKGROUND = Color.bg.neutralWeak;
 /** 탭 바가 화면 위에 떠 있으므로 목록 끝을 그 위로 올립니다. */
 const TAB_BAR_SPACE = 120;
-/** 지도는 내 메모 전체를 셉니다. 너무 많으면 여기까지만 받습니다. */
+/** 지도는 보관함 전체를 셉니다. 너무 많으면 여기까지만 받습니다. */
 const MAP_PAGE_LIMIT = 10;
 
 type ViewMode = 'map' | 'list';
@@ -48,16 +48,16 @@ const DESCRIPTIONS: Record<ArchiveKind, string> = {
 
 /**
  * 아카이브 (피그마 「아카이브 - 내 메모 · 목록」, 「아카이브 - 스크랩」, 「전국 지도 모양 1 - 점 지도」).
- * 내 메모는 지도와 목록으로, 스크랩은 목록으로 봅니다. 서버의 개인 보관함 API만 씁니다.
+ * 내 메모와 스크랩 모두 지도와 목록으로 봅니다. 보기 방식은 하나라서 탭을 바꿔도 유지됩니다.
+ * 서버의 개인 보관함 API만 씁니다.
  */
 export default function ArchiveScreen() {
   const router = useRouter();
   const [kind, setKind] = useState<ArchiveKind>('own');
   const [view, setView] = useState<ViewMode>('map');
   const own = useArchive('own', MAP_PAGE_LIMIT);
-  const scrap = useArchive('scrap', 1);
+  const scrap = useArchive('scrap', MAP_PAGE_LIMIT);
   const current = kind === 'own' ? own : scrap;
-  const showMap = kind === 'own' && view === 'map';
 
   // 탭으로 돌아올 때마다 새로 받습니다 (새 메모, 스크랩 변경 반영).
   const reloadOwn = own.reload;
@@ -69,13 +69,18 @@ export default function ArchiveScreen() {
     }, [reloadOwn, reloadScrap]),
   );
 
-  const regions = useMemo(() => summarizeRegions(own.items), [own.items]);
+  const regions = useMemo(() => summarizeRegions(current.items), [current.items]);
   const counts = useMemo(
     () => Object.fromEntries(regions.map((item) => [item.region, item.count])),
     [regions],
   );
   // 처음에는 전체 요약을 보여 주고, 지역을 누르면 그 지역을 자세히 봅니다 (피그마 「지도 (전국)」→「지역 선택」).
+  // 내 메모와 스크랩은 지역 분포가 달라서 탭을 바꾸면 전체 요약부터 다시 봅니다.
   const [picked, setPicked] = useState<RegionId | null>(null);
+  const changeKind = (next: ArchiveKind) => {
+    setKind(next);
+    setPicked(null);
+  };
   const selected = picked && counts[picked] ? picked : null;
   const summary = regions.find((item) => item.region === selected) ?? null;
   const goToMap = () => router.navigate('/');
@@ -90,16 +95,14 @@ export default function ArchiveScreen() {
         <Text style={styles.title} accessibilityRole="header">
           아카이브
         </Text>
-        {kind === 'own' && (
-          <IconToggle
-            options={[
-              { value: 'map', label: '지도로 보기', icon: MapIcon },
-              { value: 'list', label: '목록으로 보기', icon: List },
-            ]}
-            value={view}
-            onChange={setView}
-          />
-        )}
+        <IconToggle
+          options={[
+            { value: 'map', label: '지도로 보기', icon: MapIcon },
+            { value: 'list', label: '목록으로 보기', icon: List },
+          ]}
+          value={view}
+          onChange={setView}
+        />
       </View>
       <Segmented
         options={[
@@ -107,7 +110,7 @@ export default function ArchiveScreen() {
           { value: 'scrap', label: '스크랩' },
         ]}
         value={kind}
-        onChange={setKind}
+        onChange={changeKind}
       />
     </View>
   );
@@ -117,8 +120,9 @@ export default function ArchiveScreen() {
       <Text style={[styles.description, styles.listIntro]}>{DESCRIPTIONS[kind]}</Text>
     ) : undefined;
 
-  const ownEmpty = kind === 'own' && own.state === 'ready' && own.items.length === 0;
-  if (showMap && !ownEmpty) {
+  // 비어 있으면 지도 대신 빈 화면 안내를 보여 줍니다.
+  const empty = current.state === 'ready' && current.items.length === 0;
+  if (view === 'map' && !empty) {
     return (
       <View style={styles.mapContainer}>
         <NationalMap counts={counts} selected={selected} onSelect={setPicked} />
@@ -133,7 +137,7 @@ export default function ArchiveScreen() {
                 onOpenPlace={(place) =>
                   router.push({
                     pathname: '/archive-place',
-                    params: { region: summary.region, place },
+                    params: { kind, region: summary.region, place },
                   })
                 }
               />
@@ -141,11 +145,13 @@ export default function ArchiveScreen() {
               <AllRegionsCard regions={regions} onSelect={setPicked} />
             ) : (
               <Text style={styles.hint}>
-                {own.state === 'loading'
+                {current.state === 'loading'
                   ? '불러오는 중…'
-                  : own.state === 'error'
+                  : current.state === 'error'
                     ? '불러오지 못했어요. 다시 들어와 주세요.'
-                    : '메모를 남기면 지역별로 모여요.'}
+                    : kind === 'own'
+                      ? '메모를 남기면 지역별로 모여요.'
+                      : '스크랩하면 지역별로 모여요.'}
               </Text>
             )}
           </View>

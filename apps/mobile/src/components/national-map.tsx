@@ -34,7 +34,7 @@ import {
 } from '@/lib/korea-map-cells';
 
 type Props = {
-  /** 시·도별 내 메모 개수. 없거나 0이면 칠하지 않습니다. */
+  /** 시·도별 메모 개수 (내 메모 또는 스크랩). 없거나 0이면 칠하지 않습니다. */
   counts: Partial<Record<RegionId, number>>;
   selected: RegionId | null;
   onSelect: (region: RegionId) => void;
