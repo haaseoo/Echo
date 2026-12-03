@@ -91,10 +91,7 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.screen}>
       <View style={styles.hero}>
         <Image source={logo} style={styles.logo} resizeMode="contain" accessibilityLabel="echo." />
-        <Text style={styles.title}>이 장소에 남겨진{'\n'}이야기를 만나요</Text>
-        <Text style={styles.description}>
-          같은 자리에 있는 사람만 볼 수 있고,{'\n'}24시간이 지나면 사라져요.
-        </Text>
+        <Text style={styles.title}>같은 공간에 남겨진{'\n'}이야기를 만나요</Text>
       </View>
       <View style={styles.actions}>
         <Pressable
@@ -160,15 +157,8 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: Fonts.semiBold,
     ...Typography.display,
-    lineHeight: 38,
+    lineHeight: 42,
     color: Color.fg.neutral,
-    textAlign: 'center',
-  },
-  description: {
-    fontFamily: Fonts.regular,
-    ...Typography.body2,
-    lineHeight: 25,
-    color: Color.fg.neutralMuted,
     textAlign: 'center',
   },
   actions: { gap: Space.x2_5, paddingBottom: Space.x2 },
