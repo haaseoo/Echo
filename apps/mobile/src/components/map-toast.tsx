@@ -27,7 +27,10 @@ export function MapToast({
   wideAction,
   onClose,
   emphasis = false,
+  tone = 'brand',
 }: {
+  /** neutral: 할 수 없는 일을 알리는 안내(예: 멀어서 못 여는 메모)는 아이콘을 회색으로 */
+  tone?: 'brand' | 'neutral';
   /** 게시 완료·확인 지연처럼 결과를 알리는 안내는 제목을 16으로 (피그마), 나머지는 15 */
   emphasis?: boolean;
   icon: keyof typeof ICONS;
@@ -39,13 +42,18 @@ export function MapToast({
 }) {
   const Icon = ICONS[icon];
   const alert = icon === 'alert';
+  const neutral = tone === 'neutral';
   return (
     <View style={styles.card} accessibilityLiveRegion="polite">
       <View style={styles.row}>
-        <View style={[styles.icon, alert && styles.iconAlert]}>
+        <View
+          style={[styles.icon, alert && styles.iconAlert, !alert && neutral && styles.iconNeutral]}
+        >
           <Icon
             size={18}
-            color={alert ? Color.fg.critical : Color.fg.brandVivid}
+            color={
+              alert ? Color.fg.critical : neutral ? Color.fg.neutralMuted : Color.fg.brandVivid
+            }
             strokeWidth={2.2}
           />
         </View>
@@ -95,6 +103,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconAlert: { backgroundColor: Color.bg.criticalWeak },
+  iconNeutral: { backgroundColor: Color.bg.neutralWeak },
   text: { flex: 1, gap: Space.x0_5 },
   title: {
     fontFamily: Fonts.semiBold,

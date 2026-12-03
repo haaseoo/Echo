@@ -210,6 +210,7 @@ export default function MapScreen() {
           {!locationProblem && !bannerShown && notice && (
             <MapToast
               icon={notice.icon}
+              tone="neutral"
               title={notice.title}
               description={notice.description}
               onClose={closeCards}

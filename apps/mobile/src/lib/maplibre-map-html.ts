@@ -267,6 +267,7 @@ export function buildMapLibreMapHtml(): string {
     font: 600 15px/26px -apple-system, sans-serif;
   }
   .memo-pin svg { width: 16px; height: 16px; }
+  body.far .memo-pin.locked { display: none; }
   .memo-pin.open {
     background: ${Color.bg.brandSolid};
     color: #fff;
@@ -355,6 +356,12 @@ export function buildMapLibreMapHtml(): string {
       if (!ringsFrame) ringsFrame = requestAnimationFrame(drawRings);
     }
     map.on('zoomend', startRings);
+    // 격자가 안 보일 만큼 줄이면 잠긴 메모 핀은 숨기고 내 칸 핀만 남깁니다.
+    function updateFar() {
+      document.body.classList.toggle('far', map.getZoom() < ${GRID_MIN_ZOOM});
+    }
+    map.on('zoom', updateFar);
+    updateFar();
     var pins = [];
     var questionPins = [];
     // 내 위치를 따라갑니다. 지도를 드래그하면 멈추고 recenter로 다시 시작합니다.
@@ -364,6 +371,8 @@ export function buildMapLibreMapHtml(): string {
     var EMPTY = { type: 'FeatureCollection', features: [] };
     // lucide message-circle
     var BUBBLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>';
+    // lucide lock-keyhole: 내 칸이 아니라 열 수 없는 메모 핀
+    var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>';
 
     map.on('load', function () {
       map.addSource('grid-lines', { type: 'geojson', data: EMPTY });
@@ -426,12 +435,12 @@ export function buildMapLibreMapHtml(): string {
                 post('pin', { column: item[5], row: item[6] });
               });
             }
-            content.className = item[4] ? 'memo-pin pending' : item[3] ? 'memo-pin open' : 'memo-pin';
+            content.className = item[4] ? 'memo-pin pending' : item[3] ? 'memo-pin open' : 'memo-pin locked';
             content.style.zIndex = '2';
             if (item[4]) {
               content.textContent = '게시 중';
             } else {
-              content.innerHTML = BUBBLE;
+              content.innerHTML = item[3] ? BUBBLE : LOCK;
               content.appendChild(document.createTextNode(String(item[2])));
             }
             return new maplibregl.Marker({ element: content }).setLngLat([item[1], item[0]]).addTo(map);
