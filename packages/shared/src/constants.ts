@@ -31,6 +31,11 @@ export const ACCESS_DISTANCE_METERS = 100;
 /** 주변 조회를 다시 요청하는 최소 이동 거리 (최초 진입과 직접 새로고침은 제외) */
 export const NEARBY_REFRESH_DISTANCE_METERS = 25;
 
+/**
+ * 칸 메모 목록 맨 위에 올리는 메모의 최소 답장+반응 수. 합이 가장 큰 메모 1개를 올립니다 (2026-12-04).
+ */
+export const FEATURED_MEMO_MIN_ENGAGEMENT = 2;
+
 /** 상세 화면에서 미리 보여 주는 답장 수 */
 export const REPLY_PREVIEW_COUNT = 5;
 

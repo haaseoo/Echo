@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CLOSE_BUTTON_SIZE, CLOSE_BUTTON_TOP, CloseButton } from '@/components/close-button';
+import { GlowBorder } from '@/components/glow-border';
 import { Color, Fonts, Radius, Space, Typography } from '@/constants/theme';
 import { getFreshLocation } from '@/lib/fresh-location';
 import { dayLabel } from '@/lib/dates';
@@ -35,7 +36,14 @@ type Query = { gridId: string; location: LocationInput };
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; query: Query; items: Memo[]; nextCursor: string | null };
+  | {
+      phase: 'ready';
+      query: Query;
+      items: Memo[];
+      nextCursor: string | null;
+      /** 답장+반응이 가장 많은 메모. 맨 위에 올립니다 (첫 페이지에서만 받음). */
+      featured: Memo | null;
+    };
 
 /**
  * 내가 있는 격자(100m 칸)의 메모 목록.
@@ -81,7 +89,13 @@ export default function CellScreen() {
       };
       const query = { gridId: cellOf(location).gridId, location };
       const page = await api.listInCell({ ...query, limit: PAGE_SIZE });
-      setState({ phase: 'ready', query, items: page.items, nextCursor: page.nextCursor });
+      setState({
+        phase: 'ready',
+        query,
+        items: page.items,
+        nextCursor: page.nextCursor,
+        featured: page.featured,
+      });
     } catch (err) {
       setState({
         phase: 'error',
@@ -132,10 +146,18 @@ export default function CellScreen() {
   };
 
   const now = new Date();
+  // 반응 많은 메모를 맨 위에 두고, 최신순 목록에서는 같은 메모를 뺍니다.
+  const featured = state.phase === 'ready' ? state.featured : null;
+  const memos =
+    state.phase === 'ready'
+      ? featured
+        ? [featured, ...state.items.filter((memo) => memo.id !== featured.id)]
+        : state.items
+      : [];
   // 피그마 「이 칸의 메모 (v2)」: "여기 남겨진 메모 3개". 아직 다 받지 않았으면 "20개 이상"
   const count =
-    state.phase === 'ready' && state.items.length > 0
-      ? ` ${state.items.length}개${state.nextCursor ? ' 이상' : ''}`
+    state.phase === 'ready' && memos.length > 0
+      ? ` ${memos.length}개${state.nextCursor ? ' 이상' : ''}`
       : '';
 
   // 화면 4/7을 가리는 시트입니다 (app/_layout.tsx의 formSheet). 위로 끌어 올리면 크게, 아래로 내리면 닫힙니다.
@@ -187,7 +209,7 @@ export default function CellScreen() {
           // 당겨서 새로고침해도 목록이 제목 영역 위로 올라오지 않게, 목록을 남은 영역 안에 가둡니다.
           style={[styles.flex, expandedBackground]}
           contentInsetAdjustmentBehavior="never"
-          data={state.items}
+          data={memos}
           keyExtractor={(memo) => memo.id}
           contentContainerStyle={[styles.list, { paddingBottom: Space.x8 + insets.bottom }]}
           refreshControl={
@@ -205,38 +227,47 @@ export default function CellScreen() {
           ListFooterComponent={
             loadingMore ? <ActivityIndicator color={Color.fg.brandVivid} /> : undefined
           }
-          renderItem={({ item }) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="메모 상세를 열어요"
-              onPress={() => router.push({ pathname: '/memo', params: { id: item.id } })}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-            >
-              {/* 피그마 「이 칸의 메모 (시트)」: 닉네임·날짜·남은 시간을 위에. 답장·반응 수는 보여 주지 않음 */}
-              <View style={styles.meta}>
-                {/* 물음표 핀 질문에 단 답이면 닉네임 앞에 노랑 ?만 붙입니다. 질문 문장은 상세에서 봅니다. */}
-                {item.question && (
-                  <View
-                    style={styles.questionMark}
-                    accessible
-                    accessibilityLabel={`${item.question.placeName} 질문에 단 답`}
-                  >
-                    <Text style={styles.questionMarkText}>?</Text>
+          renderItem={({ item }) => {
+            const card = (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="메모 상세를 열어요"
+                onPress={() => router.push({ pathname: '/memo', params: { id: item.id } })}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+              >
+                {/* 피그마 「이 칸의 메모 (시트)」: 닉네임·날짜·남은 시간을 위에. 답장·반응 수는 보여 주지 않음 */}
+                <View style={styles.meta}>
+                  {/* 물음표 핀 질문에 단 답이면 닉네임 앞에 노랑 ?만 붙입니다. 질문 문장은 상세에서 봅니다. */}
+                  {item.question && (
+                    <View
+                      style={styles.questionMark}
+                      accessible
+                      accessibilityLabel={`${item.question.placeName} 질문에 단 답`}
+                    >
+                      <Text style={styles.questionMarkText}>?</Text>
+                    </View>
+                  )}
+                  <Text style={[styles.caption, styles.flex]} numberOfLines={1}>
+                    {[item.nickname, dayLabel(item.createdDate, new Date())]
+                      .concat(item.isMine ? ['내 메모'] : [])
+                      .concat(item.edited ? ['수정됨'] : [])
+                      .join(' · ')}
+                  </Text>
+                  {item.id === featured?.id && (
+                    <Text style={styles.hype} accessibilityLabel="반응이 가장 많은 메모">
+                      hype!
+                    </Text>
+                  )}
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{remainingLabel(item.expiresAt, now)}</Text>
                   </View>
-                )}
-                <Text style={[styles.caption, styles.flex]} numberOfLines={1}>
-                  {[item.nickname, dayLabel(item.createdDate, new Date())]
-                    .concat(item.isMine ? ['내 메모'] : [])
-                    .concat(item.edited ? ['수정됨'] : [])
-                    .join(' · ')}
-                </Text>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{remainingLabel(item.expiresAt, now)}</Text>
                 </View>
-              </View>
-              <Text style={styles.body}>{item.body}</Text>
-            </Pressable>
-          )}
+                <Text style={styles.body}>{item.body}</Text>
+              </Pressable>
+            );
+            // 반응이 가장 많은 메모는 색이 돌아가는 테두리로 강조합니다 (2026-12-04).
+            return item.id === featured?.id ? <GlowBorder>{card}</GlowBorder> : card;
+          }}
         />
       )}
     </>
@@ -323,5 +354,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.x1,
   },
   badgeText: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.brand },
+  // 알약 배지 없이 글자만 (2026-12-04)
+  hype: { fontFamily: Fonts.semiBold, ...Typography.caption1, color: Color.fg.brand },
   pressed: { opacity: 0.6 },
 });

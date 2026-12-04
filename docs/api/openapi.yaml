@@ -310,7 +310,7 @@ paths:
     post:
       tags: [memos]
       summary: 격자의 메모 목록
-      description: 사용자가 그 격자 안에 있어야 합니다. 인접 격자는 403입니다. 최신 공개순, 커서 페이지네이션.
+      description: 사용자가 그 격자 안에 있어야 합니다. 인접 격자는 403입니다. 최신 공개순, 커서 페이지네이션. 첫 페이지에는 답장+반응 수 합이 가장 큰 메모(2 이상)를 featured로 함께 줍니다.
       requestBody:
         required: true
         content:
@@ -334,12 +334,17 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [items, nextCursor]
+                    required: [items, nextCursor, featured]
                     properties:
                       items:
                         type: array
                         items: { $ref: '#/components/schemas/Memo' }
                       nextCursor: { type: [string, 'null'] }
+                      featured:
+                        description: 첫 페이지에만. 맨 위에 올릴 메모이며 items에 같은 메모가 있을 수 있습니다. 다음 페이지나 기준 미만이면 null.
+                        oneOf:
+                          - { $ref: '#/components/schemas/Memo' }
+                          - { type: 'null' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403':

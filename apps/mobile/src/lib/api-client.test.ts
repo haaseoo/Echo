@@ -161,7 +161,7 @@ describe('API 클라이언트', () => {
 
   it('격자 메모 목록은 격자 ID와 위치를 URL이 아닌 본문으로 보낸다', async () => {
     const { client, session, calls } = setup([
-      () => json(200, { data: { items: [], nextCursor: null } }),
+      () => json(200, { data: { items: [], nextCursor: null, featured: null } }),
     ]);
     session.set({ accessToken: 'a1', refreshToken: 'r1' });
 

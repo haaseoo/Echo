@@ -3,6 +3,7 @@ import {
   cellsAround,
   countCharacters,
   displayDate,
+  FEATURED_MEMO_MIN_ENGAGEMENT,
   initialExpiry,
   MEMO_CREATE_INTERVAL_SECONDS,
   MEMO_EDIT_WINDOW_MINUTES,
@@ -30,6 +31,7 @@ import {
   isNull,
   lt,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm';
 
@@ -41,6 +43,8 @@ import {
   moderationLogs,
   notifications,
   placeQuestions,
+  reactions,
+  replies,
   reviewQueue,
   threadParticipants,
   users,
@@ -287,6 +291,25 @@ export function createMemoService({ db, now, moderate }: Deps) {
 
   const findMemo = (memoId: string, tx: Database = db) => findMemoRow(tx, memoId);
 
+  /** 격자에서 공개 중인 답장 수 + 반응 수가 가장 큰 메모. 같으면 최근 공개순이며, 최소 기준 미만이면 없음. */
+  async function featuredInCell(gridId: string, at: Date) {
+    const engagement = sql<number>`(
+      (select count(*) from ${replies} where ${replies.memoId} = ${memos.id} and ${replies.hiddenAt} is null)
+      + (select count(*) from ${reactions} where ${reactions.memoId} = ${memos.id})
+    )`;
+    const [row] = await selectMemos()
+      .where(
+        and(
+          eq(memos.gridId, gridId),
+          isVisible(at),
+          sql`${engagement} >= ${FEATURED_MEMO_MIN_ENGAGEMENT}`,
+        ),
+      )
+      .orderBy(desc(engagement), desc(memos.publishedAt), desc(memos.id))
+      .limit(1);
+    return row ?? null;
+  }
+
   /** 물음표 핀 질문에 답할 수 있는지 확인합니다. 질문이 있는 격자 안에서만 답할 수 있습니다. */
   async function assertQuestionHere(questionId: string, gridId: string): Promise<string> {
     const [question] = await db
@@ -509,7 +532,10 @@ export function createMemoService({ db, now, moderate }: Deps) {
       };
     },
 
-    /** 사용자가 있는 격자의 메모 목록 (최신 공개순). 다른 격자를 요청하면 거절합니다. */
+    /**
+     * 사용자가 있는 격자의 메모 목록 (최신 공개순). 다른 격자를 요청하면 거절합니다.
+     * 첫 페이지에는 답장+반응 수가 가장 많은 메모를 featured로 함께 줍니다.
+     */
     async listInCell(
       userId: string,
       input: { gridId: string; location: LocationInput; cursor?: string; limit: number },
@@ -532,9 +558,11 @@ export function createMemoService({ db, now, moderate }: Deps) {
         .limit(input.limit + 1);
 
       const page = rows.slice(0, input.limit);
+      const featured = input.cursor ? null : await featuredInCell(input.gridId, at);
       return {
         items: page.map((row) => toMemo(row, userId)),
         nextCursor: rows.length > input.limit ? encodeCursor(page[page.length - 1]!) : null,
+        featured: featured ? toMemo(featured, userId) : null,
       };
     },
 

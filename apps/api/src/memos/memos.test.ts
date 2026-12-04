@@ -307,6 +307,36 @@ describe('위치 기반 열람', () => {
       expect(second.body.data.items[0].body).toBe('같은 격자 메모');
       expect(second.body.data.nextCursor).toBeNull();
     }));
+
+  it('답장+반응 수가 2 이상인 메모 중 가장 많은 것을 첫 페이지에 featured로 준다', () =>
+    withRollback(async (db) => {
+      const h = createHarness(db);
+      const { memoId } = await seed(h); // '같은 격자 메모' (먼저 쓴 메모)
+      const reader = await h.login();
+      const list = () => reader.post('/memos/in-cell', { gridId: BASE_GRID_ID, location: HERE });
+
+      // 반응 1개는 기준(2) 미만
+      await reader.put(`/memos/${memoId}/reaction`, { location: HERE, kind: 'paw', active: true });
+      expect((await list()).body.data.featured).toBeNull();
+
+      // 답장 1개를 더해 합이 2가 되면 올라온다
+      expect((await reader.reply(memoId, '저도요')).status).toBe(201);
+      const page = memoPageSchema.parse((await list()).body.data);
+      expect(page.featured?.id).toBe(memoId);
+      // items는 최신순 그대로이며, 겹친 메모는 앱이 뺀다
+      expect(page.items.map((memo) => memo.body)).toEqual(['같은 격자 두 번째', '같은 격자 메모']);
+
+      // 다음 페이지에는 주지 않는다
+      const next = await reader.post('/memos/in-cell', {
+        gridId: BASE_GRID_ID,
+        location: HERE,
+        limit: 1,
+        cursor: (
+          await reader.post('/memos/in-cell', { gridId: BASE_GRID_ID, location: HERE, limit: 1 })
+        ).body.data.nextCursor,
+      });
+      expect(next.body.data.featured).toBeNull();
+    }));
 });
 
 describe('만료', () => {

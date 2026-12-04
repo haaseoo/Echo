@@ -159,6 +159,11 @@ export type Memo = z.infer<typeof memoSchema>;
 export const memoPageSchema = z.object({
   items: z.array(memoSchema),
   nextCursor: z.string().nullable(),
+  /**
+   * 칸 메모 목록의 첫 페이지에만: 답장+반응 수 합이 가장 큰 메모 (FEATURED_MEMO_MIN_ENGAGEMENT 이상).
+   * 앱이 맨 위에 올리고 items에서는 같은 메모를 뺍니다. 없거나 다음 페이지면 null.
+   */
+  featured: memoSchema.nullable(),
 });
 export type MemoPage = z.infer<typeof memoPageSchema>;
 
