@@ -14,12 +14,9 @@ describe('규칙 필터', () => {
     expect(checkRules(text)).toEqual({ verdict: 'block', categories: [category] });
   });
 
-  it('URL은 보류한다', () => {
-    expect(checkRules('여기 메뉴 https://example.com 참고')).toEqual({
-      verdict: 'hold',
-      categories: ['spam'],
-    });
-    expect(checkRules('cafe.kr 가보세요')?.verdict).toBe('hold');
+  it('링크는 규칙으로 막지 않는다', () => {
+    expect(checkRules('여기 메뉴 https://example.com 참고')).toBeNull();
+    expect(checkRules('cafe.kr 가보세요')).toBeNull();
   });
 
   it('일상적인 글은 통과시킨다', () => {
@@ -55,8 +52,14 @@ describe('검토 순서', () => {
       }),
     );
     expect((await moderate({ subject: 'memo', text: '시발' })).verdict).toBe('block');
-    expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('hold');
     expect(called).toBe(false);
+  });
+
+  it('링크가 든 글은 규칙에서 멈추지 않고 AI 판정을 따른다', async () => {
+    const moderate = createModerationPipeline(
+      ai(async () => ({ verdict: 'publish', categories: [] })),
+    );
+    expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('publish');
   });
 
   it('AI 키가 없거나 AI가 실패하면 보류한다 (자동 공개하지 않음)', async () => {
@@ -84,7 +87,7 @@ describe('개발용 자동 공개', () => {
       stage: 'dev_skip',
     });
     expect((await moderate({ subject: 'memo', text: '시발' })).verdict).toBe('block');
-    expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('hold');
+    expect((await moderate({ subject: 'memo', text: 'https://a.com' })).verdict).toBe('publish');
   });
 
   it('AI 키가 있으면 무시하고 AI 판정을 따른다', async () => {
