@@ -33,8 +33,13 @@ export default function NotificationAskScreen() {
       </View>
 
       <View style={styles.text}>
-        <Text style={styles.title} accessibilityRole="header">
-          {'답장이 오면\n알려드릴까요?'}
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          답장이 오면 알려드릴까요?
         </Text>
         <Text style={styles.description}>
           {'방금 남긴 메모에 답장이 달리면 바로 알려드려요.\n내 메모와 참여한 대화 소식만 보내요.'}
@@ -51,7 +56,6 @@ export default function NotificationAskScreen() {
 
 const styles = StyleSheet.create({
   sheet: {
-    backgroundColor: Color.bg.layerBasement,
     paddingHorizontal: Space.x5,
     paddingTop: Space.x7,
     // iOS 시트가 아래 안전 영역을 따로 비워 두므로 여기서는 더하지 않습니다 (2026-11-27 요청: 아래 여백 없애기).
@@ -81,19 +85,22 @@ const styles = StyleSheet.create({
   sampleTitle: { fontFamily: Fonts.semiBold, ...Typography.label1, color: Color.fg.neutral },
   sampleTime: { fontFamily: Fonts.regular, ...Typography.caption2, color: Color.fg.neutralMuted },
   sampleBody: { fontFamily: Fonts.regular, ...Typography.caption1, color: Color.fg.neutralMuted },
-  text: { gap: Space.x3 },
+  // 링크 확인 시트와 같이 가운데 정렬, 제목 한 줄 (2026-12-04)
+  text: { gap: Space.x3, alignItems: 'center' },
   title: {
     fontFamily: Fonts.semiBold,
-    ...Typography.title,
-    lineHeight: 34,
-    letterSpacing: -0.52,
+    ...Typography.heading1,
+    lineHeight: 32,
+    letterSpacing: -0.48,
     color: Color.fg.neutral,
+    textAlign: 'center',
   },
   description: {
     fontFamily: Fonts.regular,
     ...Typography.body2,
     lineHeight: 25,
     color: Color.fg.neutralMuted,
+    textAlign: 'center',
   },
   // 시트 크기는 그대로 두고 버튼만 바닥 쪽으로 내립니다 (2026-11-27 요청).
   // 위로 띄운 만큼 아래 여백을 줄여(음수 margin) fitToContents가 재는 높이는 같습니다.

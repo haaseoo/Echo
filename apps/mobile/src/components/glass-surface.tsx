@@ -12,6 +12,8 @@ type Props = {
   children?: ReactNode;
   /** 누를 수 있는 요소면 true. 누를 때 유리가 반응합니다. */
   interactive?: boolean;
+  /** iOS 26 미만에서 쓰는 바탕색 */
+  fallbackColor?: string;
 };
 
 /**
@@ -19,7 +21,7 @@ type Props = {
  * iOS 26 이상은 시스템 Liquid Glass, 그 밖에는 흰 바탕 + 그림자로 그립니다.
  * 앱은 다크 모드를 쓰지 않으므로 유리도 항상 밝은 모양으로 고정합니다.
  */
-export function GlassSurface({ style, children, interactive = false }: Props) {
+export function GlassSurface({ style, children, interactive = false, fallbackColor }: Props) {
   if (GLASS) {
     return (
       <GlassView
@@ -32,7 +34,13 @@ export function GlassSurface({ style, children, interactive = false }: Props) {
       </GlassView>
     );
   }
-  return <View style={[styles.fallback, style]}>{children}</View>;
+  return (
+    <View
+      style={[styles.fallback, fallbackColor ? { backgroundColor: fallbackColor } : null, style]}
+    >
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

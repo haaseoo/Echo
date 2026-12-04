@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CloseButton } from '@/components/close-button';
+import { LinkedText } from '@/components/linked-text';
 import { MapToast } from '@/components/map-toast';
 import { MemoMenu } from '@/components/memo-menu';
 import { ReactionButton } from '@/components/reaction-button';
@@ -418,7 +419,7 @@ export default function MemoScreen() {
                 {memo.question.placeName} · {memo.question.body}
               </Text>
             )}
-            <Text style={styles.memoBody}>{memo.body}</Text>
+            <LinkedText style={styles.memoBody} body={memo.body} />
 
             <View style={styles.reactions}>
               {REACTION_KINDS.map((kind) => (
@@ -651,10 +652,11 @@ function ReplyItem({
           ↳ {orphanParent.nickname}: {orphanParent.excerpt}
         </Text>
       )}
-      <Text style={styles.body}>
-        {mention ? <Text style={styles.mention}>@{mention} </Text> : null}
-        {reply.body}
-      </Text>
+      <LinkedText
+        style={styles.body}
+        body={reply.body}
+        prefix={mention ? <Text style={styles.mention}>@{mention} </Text> : null}
+      />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${reply.nickname}에게 답장달기`}
