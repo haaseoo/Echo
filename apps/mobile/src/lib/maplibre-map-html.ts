@@ -1,5 +1,6 @@
 import { Color } from '@/constants/theme';
 import { DISTRICT_LABELS } from '@/lib/korea-district-labels';
+import { SUBWAY_LINES, SUBWAY_STATIONS } from '@/lib/korea-subway';
 
 /**
  * 지도 탭의 동네 지도 페이지입니다. 디자인 규칙(회색 땅 + 흰 도로 + 연두 공원 + 옅은 칸 선)대로 그립니다.
@@ -21,6 +22,21 @@ export const MAP_COLORS = {
   ground: '#F2F2EE',
   park: '#CFEBC9',
   water: '#BCDDF3',
+  /**
+   * 땅 용도별 구역 색. 네이버 지도 범례(주거 노랑·공업 청회색·녹지 연두)의 색 계열을
+   * 바탕(ground)에 가깝게 아주 연하게 옮겼습니다. 학교는 네이버 기본 지도처럼 연한 파랑입니다.
+   * 상업지(살구색)는 칠하지 않기로 했습니다(2026-12-05).
+   */
+  residential: '#F1EDE2',
+  industrial: '#E5E9EF',
+  school: '#E2EAF6',
+  hospital: '#F7E2E6',
+  sports: '#DDEFD8',
+  /** 건물은 연한 회색을 반투명하게 그려 아래 구역 색이 비치게 하고, 테두리만 조금 더 진하게 그립니다. */
+  building: '#A8A8A8',
+  buildingOutline: '#D2D2D0',
+  /** 지하철역 동그라미 테두리. 노선은 호선별 공식 색(korea-subway.ts)으로 그립니다. */
+  station: '#5A5A5A',
   road: '#FFFFFF',
   roadMajor: '#FBE9AE',
   label: '#9E9E9E',
@@ -48,6 +64,22 @@ const roadWidth = (minor: number, major: number) => [
   18,
   ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], major * 2.2, minor * 2.2],
 ];
+
+/** 오픈스트리트맵 땅 용도(landuse class)별 구역 색 */
+const LANDUSE_COLORS: Record<string, string> = {
+  residential: MAP_COLORS.residential,
+  industrial: MAP_COLORS.industrial,
+  school: MAP_COLORS.school,
+  university: MAP_COLORS.school,
+  college: MAP_COLORS.school,
+  kindergarten: MAP_COLORS.school,
+  library: MAP_COLORS.school,
+  hospital: MAP_COLORS.hospital,
+  pitch: MAP_COLORS.sports,
+  playground: MAP_COLORS.sports,
+  track: MAP_COLORS.sports,
+  stadium: MAP_COLORS.sports,
+};
 
 const NAME = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
 
@@ -104,6 +136,29 @@ export function buildMapStyle() {
           })),
         },
       },
+      // 지하철: 지도 타일에는 호선 정보가 없어 따로 둔 노선·역 데이터(korea-subway.ts)로 그립니다.
+      'subway-lines': {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: SUBWAY_LINES.map(({ colour, paths }) => ({
+            type: 'Feature',
+            properties: { colour },
+            geometry: { type: 'MultiLineString', coordinates: paths },
+          })),
+        },
+      },
+      'subway-stations': {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: SUBWAY_STATIONS.map(([name, longitude, latitude]) => ({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'Point', coordinates: [longitude, latitude] },
+          })),
+        },
+      },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': MAP_COLORS.ground } },
@@ -130,6 +185,47 @@ export function buildMapStyle() {
         paint: { 'fill-color': MAP_COLORS.water },
       },
       {
+        // 구역: 주거·상업·학교 등 땅 용도별로 연하게 칠합니다. 목록에 없는 용도는 칠하지 않습니다.
+        id: 'landuse',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'landuse',
+        minzoom: 12,
+        filter: ['in', ['get', 'class'], ['literal', Object.keys(LANDUSE_COLORS)]],
+        paint: {
+          'fill-color': [
+            'match',
+            ['get', 'class'],
+            ...Object.entries(LANDUSE_COLORS).flat(),
+            MAP_COLORS.ground,
+          ],
+        },
+      },
+      {
+        // 건물: 동네 단위로 확대했을 때만 바닥 모양을 반투명하게 보여 줍니다.
+        id: 'building',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        minzoom: 14.5,
+        paint: {
+          'fill-color': MAP_COLORS.building,
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.22],
+        },
+      },
+      {
+        id: 'building-outline',
+        type: 'line',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        minzoom: 15,
+        paint: {
+          'line-color': MAP_COLORS.buildingOutline,
+          'line-width': 0.6,
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, 1],
+        },
+      },
+      {
         id: 'road',
         type: 'line',
         source: 'openmaptiles',
@@ -152,6 +248,19 @@ export function buildMapStyle() {
         },
       },
       {
+        // 지하철 노선: 호선별 색을 반투명하게, 땅속 구간도 실선으로 그립니다.
+        id: 'subway',
+        type: 'line',
+        source: 'subway-lines',
+        minzoom: 9,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'colour'],
+          'line-opacity': 0.45,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 1.8, 17, 3],
+        },
+      },
+      {
         // 길 이름: 길을 따라 작게 씁니다.
         id: 'road-label',
         type: 'symbol',
@@ -171,14 +280,52 @@ export function buildMapStyle() {
         },
       },
       {
+        // 지하철역: 흰 동그라미 + 진한 테두리. 축소해도 보이게 합니다.
+        id: 'subway-station',
+        type: 'circle',
+        source: 'subway-stations',
+        minzoom: 10,
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 17, 5.5],
+          'circle-color': MAP_COLORS.road,
+          'circle-stroke-color': MAP_COLORS.station,
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 14, 2],
+        },
+      },
+      {
+        // 역 이름: 겹치면 MapLibre가 일부를 숨깁니다.
+        id: 'subway-station-label',
+        type: 'symbol',
+        source: 'subway-stations',
+        minzoom: 11,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 15, 12],
+          'text-anchor': 'top',
+          'text-offset': [0, 0.6],
+          'text-padding': 4,
+        },
+        paint: {
+          'text-color': MAP_COLORS.poi,
+          'text-halo-color': MAP_COLORS.ground,
+          'text-halo-width': 1.5,
+        },
+      },
+      {
         // 대표 건물·장소 이름: 중요도(rank)가 높은 곳만, 아이콘 없이 글자로만 씁니다.
         id: 'poi-label',
         type: 'symbol',
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 15,
-        // 버스 정류장은 이름이 많고 겹쳐서 뺍니다.
-        filter: ['all', ['<=', ['get', 'rank'], POI_MAX_RANK], ['!=', ['get', 'class'], 'bus']],
+        // 버스 정류장은 이름이 많고 겹쳐서 빼고, 기차·지하철역은 subway-station-label이 씁니다.
+        filter: [
+          'all',
+          ['<=', ['get', 'rank'], POI_MAX_RANK],
+          ['!=', ['get', 'class'], 'bus'],
+          ['!=', ['get', 'class'], 'railway'],
+        ],
         layout: {
           'text-field': name,
           'text-font': ['Noto Sans Regular'],
