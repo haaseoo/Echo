@@ -18,7 +18,9 @@ describe('시안 지도 (MapLibre)', () => {
     const building = layers.find((layer) => layer.id === 'building');
     expect(building?.minzoom).toBeGreaterThanOrEqual(15);
     // 장소 이름: 먹고 마시는 곳만 주황
-    expect(JSON.stringify(layers.find((layer) => layer.id === 'poi-label')?.paint)).toContain(MAP_COLORS.food);
+    expect(JSON.stringify(layers.find((layer) => layer.id === 'poi-label')?.paint)).toContain(
+      MAP_COLORS.food,
+    );
     const landuse = JSON.stringify(paint('landuse'));
     expect(landuse).toContain(`"school","${MAP_COLORS.school}"`);
     expect(landuse).not.toContain('"commercial"');

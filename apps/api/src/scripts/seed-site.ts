@@ -128,7 +128,11 @@ if (!base) {
   console.error('기준 격자 ID를 --grid로 넣어 주세요. 예: pnpm seed:site --grid 9517_19478');
   process.exit(1);
 }
-if (QUESTIONS.some(({ offset }) => offset.some((d) => Math.abs(d) > PROVISIONAL.NEARBY_PIN_RADIUS_CELLS))) {
+if (
+  QUESTIONS.some(({ offset }) =>
+    offset.some((d) => Math.abs(d) > PROVISIONAL.NEARBY_PIN_RADIUS_CELLS),
+  )
+) {
   console.error('물음표 핀이 지도에 보이는 범위를 벗어나요. QUESTIONS의 offset을 확인하세요.');
   process.exit(1);
 }
@@ -164,11 +168,18 @@ async function post(name: string, path: string, body: object) {
     body: JSON.stringify(body),
   });
   const json = (await res.json()) as {
-    data?: { status: string; memo?: { id: string; nickname: string }; reply?: { nickname: string } };
+    data?: {
+      status: string;
+      memo?: { id: string; nickname: string };
+      reply?: { nickname: string };
+    };
     error?: { code: string };
   };
   const result =
-    json.data?.memo?.nickname ?? json.data?.reply?.nickname ?? json.data?.status ?? json.error?.code;
+    json.data?.memo?.nickname ??
+    json.data?.reply?.nickname ??
+    json.data?.status ??
+    json.error?.code;
   return { status: res.status, memoId: json.data?.memo?.id, result };
 }
 
@@ -214,7 +225,11 @@ try {
     const cell = shift(offset);
     for (let n = 0; n < 2; n += 1, k += 1) {
       const name = `site-${tag}-neighbor-${k + 1}`;
-      const { status, result } = await writeMemo(name, cell, NEIGHBOR_MEMOS[k % NEIGHBOR_MEMOS.length]!);
+      const { status, result } = await writeMemo(
+        name,
+        cell,
+        NEIGHBOR_MEMOS[k % NEIGHBOR_MEMOS.length]!,
+      );
       console.log(`  ${gridOf(cell)}  ${name}  ${status}  ${result}`);
     }
   }

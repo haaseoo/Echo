@@ -131,7 +131,13 @@ const casingWidth = (minor: number, major: number) => [
   ['exponential', 1.6],
   ['zoom'],
   12,
-  ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], major * 0.25 + 1, minor * 0.15 + 0.6],
+  [
+    'match',
+    ['get', 'class'],
+    ['motorway', 'trunk', 'primary'],
+    major * 0.25 + 1,
+    minor * 0.15 + 0.6,
+  ],
   18,
   ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], major * 2.2 + 2, minor * 2.2 + 1.5],
 ];
@@ -389,7 +395,13 @@ export function buildMapStyle() {
         filter: ROAD_FILTER,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'class'], 'motorway', MAP_COLORS.roadMajor, MAP_COLORS.road],
+          'line-color': [
+            'match',
+            ['get', 'class'],
+            'motorway',
+            MAP_COLORS.roadMajor,
+            MAP_COLORS.road,
+          ],
           'line-width': roadWidth(6, 10),
         },
       },
