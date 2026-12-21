@@ -12,7 +12,9 @@
     "test": "vitest run",
     "question": "tsx --env-file-if-exists=../../.env src/scripts/questions.ts",
     "review": "tsx --env-file-if-exists=../../.env src/scripts/review.ts",
-    "seed:memos": "tsx --env-file-if-exists=../../.env src/scripts/seed-memos.ts"
+    "seed:memos": "tsx --env-file-if-exists=../../.env src/scripts/seed-memos.ts",
+    "seed:answers": "tsx --env-file-if-exists=../../.env src/scripts/seed-answers.ts",
+    "seed:site": "tsx --env-file-if-exists=../../.env src/scripts/seed-site.ts"
   },
   "dependencies": {
     "@echo/shared": "workspace:*",
