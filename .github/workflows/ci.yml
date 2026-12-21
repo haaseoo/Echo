@@ -24,6 +24,8 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://echo:echo_dev@127.0.0.1:5432/echo
+      # 테스트는 자체 키를 쓰므로 이 값은 서버 실행 검증용입니다.
+      JWT_SECRET: ci-only-secret-ci-only-secret-ci-only
       COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
     steps:
       - uses: actions/checkout@v4
@@ -35,5 +37,6 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # 개발 DB 마이그레이션 검증. API 테스트는 echo_test DB를 만들어 따로 마이그레이션합니다.
       - run: pnpm db:migrate
+      - run: pnpm test

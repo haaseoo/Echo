@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
+
+/** 연결 풀과 트랜잭션을 모두 받을 수 있는 DB 타입입니다. 테스트는 롤백할 트랜잭션을 넘깁니다. */
+export type Database = PgDatabase<NodePgQueryResultHKT>;
 
 export function createDb(databaseUrl: string) {
   const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000 });
@@ -9,7 +13,7 @@ export function createDb(databaseUrl: string) {
   const db = drizzle(pool);
 
   return {
-    db,
+    db: db as Database,
     /** 연결을 확인하고 PostGIS 버전을 반환합니다. 확장이 없으면 예외가 발생합니다. */
     async getPostgisVersion(): Promise<string> {
       const result = await db.execute<{ version: string }>(

@@ -8,6 +8,62 @@
       "when": 1793546573518,
       "tag": "0000_enable_postgis",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794017183985,
+      "tag": "0001_core_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794018908867,
+      "tag": "0002_dev_login_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794020469623,
+      "tag": "0003_dev_skip_stage",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794105374158,
+      "tag": "0004_replies_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794107815882,
+      "tag": "0005_archive_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794392801141,
+      "tag": "0006_reactions_per_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794586229204,
+      "tag": "0007_place_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794639284305,
+      "tag": "0008_archive_own_items",
+      "breakpoints": true
     }
   ]
 }

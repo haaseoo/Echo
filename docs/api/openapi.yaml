@@ -1,0 +1,952 @@
+openapi: 3.1.0
+info:
+  title: Echo API
+  version: 0.1.0
+  description: |
+    1단계 엔드포인트와 2단계 답장·반응입니다. 나머지 2·3단계 기능(신고, 뮤트, 보관함, 알림 조회)은 구현할 때 추가합니다.
+    정책은 docs/decisions/mvp-policies.md, 요청·응답 스키마의 원본은 packages/shared/src/api.ts 입니다.
+
+    공통 규칙
+    - 성공 응답은 `{ data }`, 실패 응답은 `{ error: { code, message } }`
+    - 필드는 camelCase, 시간은 UTC ISO 8601
+    - 위치가 필요한 요청은 모두 POST 본문으로 받습니다. URL·쿼리스트링·경로에 좌표나 격자 ID를 넣지 않습니다.
+    - 공개 응답에 내부 사용자 ID, 소셜 정보, 원본 좌표, 정확한 작성 시각을 넣지 않습니다.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: 로컬 개발
+security:
+  - bearer: []
+
+tags:
+  - name: auth
+  - name: me
+  - name: memos
+  - name: threads
+
+paths:
+  /auth/{provider}:
+    post:
+      tags: [auth]
+      summary: 소셜 로그인
+      description: |
+        앱이 카카오·네이버 SDK로 받은 제공자 액세스 토큰을 보냅니다. 서버가 제공자에 확인한 뒤 Echo 토큰을 발급합니다.
+        처음이면 가입하고, 탈퇴 후 30일 안이면 계정을 복구합니다(`restored: true`).
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [kakao, naver] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken]
+              properties:
+                accessToken: { type: string, description: 제공자 SDK가 발급한 액세스 토큰 }
+      responses:
+        '200':
+          description: 로그인 성공
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokensResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503':
+          description: 제공자 설정이 없음 (OAUTH_FAILED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/dev:
+    post:
+      tags: [auth]
+      summary: 개발용 로그인
+      description: |
+        서버의 `DEV_LOGIN_ENABLED=true`일 때만 존재합니다(꺼져 있으면 404). 소셜 로그인 키 없이 앱을 확인할 때 씁니다.
+        같은 이름이면 같은 개발 계정이며, 계정의 로그인 수단은 `dev`로 표시됩니다.
+        누구나 계정을 만들 수 있으므로 `NODE_ENV=production`에서는 서버가 시작되지 않게 막습니다.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
+      responses:
+        '200':
+          description: 로그인 성공
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokensResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { description: 개발용 로그인이 꺼져 있음 }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: 토큰 재발급
+      description: 리프레시 토큰은 한 번만 쓸 수 있습니다. 이미 쓴 토큰이 다시 오면 그 사용자의 모든 세션을 폐기합니다.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: 새 토큰
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokensResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: 로그아웃
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: 세션 폐기 }
+
+  /me:
+    get:
+      tags: [me]
+      summary: 내 계정 정보
+      responses:
+        '200':
+          description: 연결된 소셜 로그인과 설정
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [providers, createdAt, notifyReplies]
+                    properties:
+                      providers:
+                        type: array
+                        items: { type: string, enum: [kakao, naver, dev] }
+                      createdAt: { type: string, format: date-time }
+                      notifyReplies: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [me]
+      summary: 회원 탈퇴
+      description: 즉시 모든 인증을 무효화합니다. 사용자 행은 30일 보관 후 삭제하며, 그 안에 다시 로그인하면 복구됩니다.
+      responses:
+        '204': { description: 탈퇴 완료 }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me/archive:
+    get:
+      tags: [archive]
+      summary: 내 보관함(아카이브) 목록
+      description: |
+        본인 데이터만 최신 보관순으로 돌려줍니다. 쿼리스트링에는 종류·커서·개수만 받고 위치 정보는 받지 않습니다.
+        own은 공개된 내 메모(자동 보관)이고, 첫 페이지 맨 위에 검토 중인 새 메모를 함께 줍니다(검토 사유는 주지 않음).
+        수정본이 검토 중이면 새 항목을 만들지 않고 원래 메모 항목에 editInReview를 표시합니다.
+        scrap은 직접 보관한 메모입니다(내 메모 포함). 장소는 질문의 장소 이름이나 격자가 속한 시·군·구 이름(임시)입니다.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [own, scrap] } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - {
+            name: limit,
+            in: query,
+            required: false,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ArchivePage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /memos:
+    post:
+      tags: [memos]
+      summary: 메모 작성
+      description: |
+        순서: 입력 검증 → 중복 요청·생성 간격(60초) 확인 → 규칙 필터 → AI 판정 → 결과 반영.
+        `publish`면 201, 보류·AI 오류면 202(비공개), 차단·긴급차단이면 422(MODERATION_BLOCKED).
+        같은 Idempotency-Key로 다시 보내면 처음 결과를 그대로 돌려줍니다.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, location]
+              properties:
+                body: { type: string, description: 앞뒤 공백 제거 후 1~100자 }
+                scrapAllowed: { type: boolean, default: true }
+                location: { $ref: '#/components/schemas/Location' }
+                questionId:
+                  type: string
+                  format: uuid
+                  description: 물음표 핀 질문에 답하는 메모. 질문이 있는 격자 안에서만 (밖이면 403 LOCATION_OUT_OF_RANGE, 없으면 404 QUESTION_NOT_FOUND)
+      responses:
+        '201':
+          description: 공개됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemoPublishedResponse' }
+        '202':
+          description: 보류됨 (공개하지 않음)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemoHeldResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409':
+          description: 같은 키의 요청을 처리 중 (REQUEST_IN_PROGRESS)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: MEMO_EMPTY, MEMO_TOO_LONG, MEMO_DUPLICATE, LOCATION_ACCURACY_LOW, LOCATION_UNSUPPORTED, MODERATION_BLOCKED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: 생성 간격 제한 (RATE_LIMITED, retryAfterSeconds 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /memos/nearby:
+    post:
+      tags: [memos]
+      summary: 주변 메모 핀
+      description: |
+        현재 격자에서 사방 10칸 안의 격자별 공개 메모 수와 격자 중심점을 돌려줍니다. 본문은 주지 않습니다.
+        `accessible`은 사용자가 그 격자 안에 있어 본문을 열 수 있는지입니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationRequest' }
+      responses:
+        '200':
+          description: 격자별 개수
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [currentGridId, cells, questions]
+                    properties:
+                      currentGridId: { type: string }
+                      questions:
+                        type: array
+                        description: 물음표 핀. 운영자가 장소(격자)마다 써 둔 질문. 거리와 관계없이 모두 주고, 답하기는 accessible인 칸에서만
+                        items:
+                          type: object
+                          required:
+                            [id, gridId, center, placeName, body, accessible, answerCount, answers]
+                          properties:
+                            id: { type: string, format: uuid }
+                            gridId: { type: string }
+                            center: { $ref: '#/components/schemas/LatLng' }
+                            placeName: { type: string, example: 학생식당 }
+                            body: { type: string, example: 오늘의 추천 학식 메뉴는? }
+                            accessible:
+                              { type: boolean, description: 이 격자 안에 있어 답할 수 있는지 }
+                            answerCount:
+                              { type: integer, minimum: 0, description: 공개 중인 답 메모 수 }
+                            answers:
+                              type: array
+                              description: 최신 답 메모 3개(PROVISIONAL.QUESTION_ANSWER_PREVIEW_COUNT). 거리와 관계없이 줌
+                              items:
+                                type: object
+                                required: [id, nickname, body, createdDate]
+                                properties:
+                                  id: { type: string, format: uuid }
+                                  nickname: { type: string, example: 배고픈 코끼리 }
+                                  body: { type: string, example: 오늘 학식 돈까스 바삭해요 }
+                                  createdDate: { type: string, format: date }
+                      cells:
+                        type: array
+                        items:
+                          type: object
+                          required: [gridId, center, count, accessible]
+                          properties:
+                            gridId: { type: string, example: '9539_19520' }
+                            center: { $ref: '#/components/schemas/LatLng' }
+                            count: { type: integer, minimum: 1 }
+                            accessible: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /memos/in-cell:
+    post:
+      tags: [memos]
+      summary: 격자의 메모 목록
+      description: 사용자가 그 격자 안에 있어야 합니다. 인접 격자는 403입니다. 최신 공개순, 커서 페이지네이션. 첫 페이지에는 답장+반응 수 합이 가장 큰 메모(2 이상)를 featured로 함께 줍니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gridId, location]
+              properties:
+                gridId: { type: string }
+                location: { $ref: '#/components/schemas/Location' }
+                cursor: { type: string }
+                limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: 메모 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, nextCursor, featured]
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Memo' }
+                      nextCursor: { type: [string, 'null'] }
+                      featured:
+                        description: 첫 페이지에만. 맨 위에 올릴 메모이며 items에 같은 메모가 있을 수 있습니다. 다음 페이지나 기준 미만이면 null.
+                        oneOf:
+                          - { $ref: '#/components/schemas/Memo' }
+                          - { type: 'null' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: 격자 밖 (LOCATION_OUT_OF_RANGE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /memos/{memoId}/view:
+    post:
+      tags: [memos]
+      summary: 메모 상세
+      description: 메모와 같은 격자 안에서만 본문을 돌려줍니다. 작성자도 같은 규칙을 따릅니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationRequest' }
+      responses:
+        '200':
+          description: 메모
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Memo' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410':
+          description: 만료·비공개 (MEMO_GONE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /memos/{memoId}/thread:
+    post:
+      tags: [threads]
+      summary: 메모 상세 (메모, 반응, 답장 미리보기)
+      description: |
+        같은 격자 안에서 위치 인증을 하거나, 이 스레드에 답장이 공개된 참여자여야 합니다.
+        참여자는 location 없이도 열 수 있습니다(알림에서 재진입). 답장 미리보기는 오래된 순 5개입니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreadRequest' }
+      responses:
+        '200':
+          description: 상세
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/MemoThread' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+
+  /memos/{memoId}/replies/list:
+    post:
+      tags: [threads]
+      summary: 답장 목록 (오래된 순)
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ThreadRequest' }
+                - type: object
+                  properties:
+                    cursor: { type: string }
+                    limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: 답장 페이지
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ReplyPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+
+  /memos/{memoId}/replies:
+    post:
+      tags: [threads]
+      summary: 답장 작성
+      description: |
+        본문 100자. 검토(대상 글을 문맥으로 함께 전달) 후 publish만 공개합니다.
+        공개되면 스레드 닉네임을 만들어(처음 참여 시) 재사용하고, 공개 시간을 3시간 늘립니다(원본 공개 후 최대 72시간).
+        원본 작성자와 대상 답장 작성자에게 알림을 저장합니다(답장 알림을 끈 사용자 제외).
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ThreadRequest' }
+                - type: object
+                  required: [body]
+                  properties:
+                    body: { type: string }
+                    parentReplyId:
+                      { type: string, format: uuid, description: 같은 스레드의 공개 답장만 }
+      responses:
+        '201':
+          description: 공개
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, reply, expiresAt]
+                    properties:
+                      status: { const: published }
+                      reply: { $ref: '#/components/schemas/Reply' }
+                      expiresAt: { type: string, format: date-time, description: 늘어난 만료 시각 }
+        '202':
+          description: 보류 (검토함에만 저장, 공개 안 함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemoHeldResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404':
+          description: MEMO_NOT_FOUND, REPLY_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422':
+          description: MEMO_EMPTY, MEMO_TOO_LONG, MODERATION_BLOCKED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /memos/{memoId}/scrap:
+    put:
+      tags: [threads]
+      summary: 스크랩 (내 보관함에 보관)
+      description: 내 메모, 또는 작성자가 스크랩을 허용한 다른 사람의 메모. 복사본으로 보관해 공개가 끝나도 남습니다. 개수는 공개하지 않습니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreadRequest' }
+      responses:
+        '200':
+          description: 보관됨
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScrapResult' }
+        '403':
+          description: SCRAP_NOT_ALLOWED, LOCATION_OUT_OF_RANGE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [threads]
+      summary: 스크랩 취소
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      responses:
+        '200':
+          description: 취소됨
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScrapResult' }
+
+  /memos/{memoId}/replies/{replyId}:
+    delete:
+      tags: [threads]
+      summary: 답장 삭제
+      description: |
+        내가 쓴 답장만 지웁니다. 위치 확인은 필요 없습니다.
+        그 답장에 달린 다른 사람의 답장을 남기기 위해 숨김 처리하며, 목록·답장 수에서 빠집니다.
+        달린 답장의 대상 요약은 "볼 수 없는 답장이에요."로 보입니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+        - name: replyId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: 삭제됨 }
+        '403':
+          description: FORBIDDEN (내 답장이 아님)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: REPLY_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /memos/{memoId}/reaction:
+    put:
+      tags: [threads]
+      summary: 반응 켜기·끄기
+      description: 반응은 종류마다 따로 켜고 끄며, 한 사람이 세 종류를 모두 남길 수 있습니다. active가 false면 그 종류만 취소합니다.
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ThreadRequest' }
+                - type: object
+                  required: [kind, active]
+                  properties:
+                    kind: { $ref: '#/components/schemas/ReactionKind' }
+                    active: { type: boolean }
+      responses:
+        '200':
+          description: 반응 요약
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ReactionSummary' }
+        '403': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+
+  /memos/{memoId}:
+    patch:
+      tags: [memos]
+      summary: 메모 수정
+      description: |
+        작성자만, 공개 후 10분 안에만. 본문이 바뀌면 다시 검토하며 공개 시간은 바뀌지 않습니다.
+        수정본이 보류되면 202를 돌려주고 원본을 그대로 공개합니다(작성자·운영자에게 알림 저장).
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                body: { type: string }
+                scrapAllowed: { type: boolean }
+      responses:
+        '200':
+          description: 수정 반영
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemoPublishedResponse' }
+        '202':
+          description: 수정본 보류, 원본 유지
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemoHeldResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422':
+          description: EDIT_WINDOW_CLOSED, MEMO_EMPTY, MEMO_TOO_LONG, MODERATION_BLOCKED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [memos]
+      summary: 메모 삭제
+      parameters:
+        - $ref: '#/components/parameters/MemoId'
+      responses:
+        '204': { description: 삭제 }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 액세스 토큰 1시간. 만료되면 TOKEN_EXPIRED이며 /auth/refresh로 재발급합니다.
+
+  parameters:
+    MemoId:
+      name: memoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Error:
+      description: 오류
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - UNAUTHENTICATED
+                - TOKEN_EXPIRED
+                - FORBIDDEN
+                - NOT_FOUND
+                - OAUTH_FAILED
+                - LOCATION_ACCURACY_LOW
+                - LOCATION_UNSUPPORTED
+                - LOCATION_OUT_OF_RANGE
+                - MEMO_TOO_LONG
+                - MEMO_EMPTY
+                - MEMO_DUPLICATE
+                - IMAGE_UNSUPPORTED
+                - RATE_LIMITED
+                - MODERATION_BLOCKED
+                - EDIT_WINDOW_CLOSED
+                - MEMO_NOT_FOUND
+                - MEMO_GONE
+                - REQUEST_IN_PROGRESS
+                - REPLY_NOT_FOUND
+                - DUPLICATE_REPORT
+                - SCRAP_NOT_ALLOWED
+                - QUESTION_NOT_FOUND
+                - INTERNAL
+            message: { type: string, description: 사용자에게 보여 줄 수 있는 문장 }
+            retryAfterSeconds: { type: integer }
+            categories:
+              type: array
+              items:
+                type: string
+                enum: [personal_info, harassment, profanity, hate_threat, illegal, spam]
+
+    Location:
+      type: object
+      description: 원본 좌표. 서버 메모리에서 검증과 격자 계산에만 쓰고 저장·기록하지 않습니다.
+      required: [latitude, longitude, accuracy]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        accuracy:
+          { type: number, minimum: 0, description: 기기가 보고한 수평 오차(m). 65m 초과면 거절 }
+
+    LocationRequest:
+      type: object
+      required: [location]
+      properties:
+        location: { $ref: '#/components/schemas/Location' }
+
+    LatLng:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number }
+        longitude: { type: number }
+
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+
+    AuthTokensResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required:
+            [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, restored]
+          properties:
+            accessToken: { type: string }
+            accessTokenExpiresAt: { type: string, format: date-time }
+            refreshToken: { type: string }
+            refreshTokenExpiresAt: { type: string, format: date-time }
+            restored: { type: boolean, description: 탈퇴 유예 기간 중 재로그인으로 복구됨 }
+
+    Memo:
+      type: object
+      required:
+        [id, body, nickname, isMine, scrapAllowed, edited, createdDate, expiresAt, gridId, question]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        nickname:
+          { type: string, description: 스레드 안 익명 닉네임. 탈퇴한 작성자는 "탈퇴한 사용자" }
+        isMine: { type: boolean }
+        scrapAllowed: { type: boolean }
+        edited: { type: boolean }
+        createdDate: { type: string, format: date, description: 한국 시간 기준 날짜만 }
+        expiresAt: { type: string, format: date-time, description: 만료 시각 }
+        gridId: { type: string }
+        question:
+          type: object
+          nullable: true
+          description: 물음표 핀 질문에 답한 메모면 그 질문. 질문이 지워졌으면 null
+          required: [id, placeName, body]
+          properties:
+            id: { type: string, format: uuid }
+            placeName: { type: string }
+            body: { type: string }
+
+    ThreadRequest:
+      type: object
+      properties:
+        location:
+          $ref: '#/components/schemas/Location'
+          description: 처음 접근할 때 필요. 답장이 공개된 참여자는 생략 가능
+
+    ReactionKind:
+      type: string
+      enum: [hug_heart, paw, rose]
+      description: 허그하트(heart-handshake), 발바닥(paw-print), 장미(rose)
+
+    ReactionSummary:
+      type: object
+      required: [counts, mine]
+      properties:
+        counts:
+          type: object
+          required: [hug_heart, paw, rose]
+          properties:
+            hug_heart: { type: integer }
+            paw: { type: integer }
+            rose: { type: integer }
+        mine:
+          type: array
+          description: 내가 누른 반응 종류
+          items: { $ref: '#/components/schemas/ReactionKind' }
+
+    Reply:
+      type: object
+      required: [id, body, nickname, isMine, isAuthor, parent, createdDate]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        nickname: { type: string, description: 스레드 안 익명 닉네임 }
+        isMine: { type: boolean }
+        isAuthor: { type: boolean, description: 원본 작성자이면 "작성자" 표시 }
+        parent:
+          oneOf:
+            - type: object
+              required: [id, nickname, excerpt]
+              properties:
+                id: { type: string, format: uuid }
+                nickname: { type: string }
+                excerpt: { type: string, description: 대상 답장 앞 20자 }
+            - { type: 'null' }
+        createdDate: { type: string, format: date }
+
+    ReplyPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Reply' } }
+        nextCursor: { type: [string, 'null'] }
+
+    MemoThread:
+      type: object
+      required: [memo, reactions, replies, replyCount, scrapped]
+      properties:
+        memo: { $ref: '#/components/schemas/Memo' }
+        reactions: { $ref: '#/components/schemas/ReactionSummary' }
+        replies: { $ref: '#/components/schemas/ReplyPage' }
+        replyCount: { type: integer }
+        scrapped: { type: boolean, description: 내가 보관했는지 }
+
+    ScrapResult:
+      type: object
+      required: [scrapped]
+      properties:
+        scrapped: { type: boolean }
+
+    ArchiveItem:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          memoId,
+          body,
+          placeName,
+          region,
+          date,
+          status,
+          expiresAt,
+          replyCount,
+          reactionCount,
+          authorNickname,
+          mine,
+          editInReview,
+        ]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [own, scrap] }
+        memoId: { type: [string, 'null'], description: 원본이 아직 공개 중이면 그 ID }
+        body: { type: string }
+        placeName:
+          { type: [string, 'null'], description: 질문의 장소 이름 또는 시·군·구 이름(임시) }
+        region:
+          type: [string, 'null']
+          enum:
+            [
+              seoul,
+              busan,
+              daegu,
+              incheon,
+              gwangju,
+              daejeon,
+              ulsan,
+              sejong,
+              gyeonggi,
+              gangwon,
+              chungbuk,
+              chungnam,
+              jeonbuk,
+              jeonnam,
+              gyeongbuk,
+              gyeongnam,
+              jeju,
+              null,
+            ]
+        date:
+          { type: string, format: date, description: 공개 날짜(한국 시간). 검토 중이면 작성 날짜 }
+        status: { type: string, enum: [review, live, ended] }
+        expiresAt: { type: [string, 'null'], format: date-time, description: 공개 중일 때만 }
+        replyCount: { type: [integer, 'null'], description: 공개 중인 내 메모만 }
+        reactionCount: { type: [integer, 'null'], description: 공개 중인 내 메모만 }
+        authorNickname:
+          { type: [string, 'null'], description: 스크랩한 다른 사람 메모의 스레드 닉네임 }
+        mine: { type: boolean }
+        editInReview:
+          type: boolean
+          description: 공개 중인 내 메모의 수정본이 검토 중인지(작성자 본인에게만). body는 공개 중인 원래 내용이며 수정본 본문과 검토 사유는 주지 않음
+
+    ArchivePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ArchiveItem' } }
+        nextCursor: { type: [string, 'null'] }
+
+    MemoPublishedResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status, memo]
+          properties:
+            status: { const: published }
+            memo: { $ref: '#/components/schemas/Memo' }
+
+    MemoHeldResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status]
+          properties:
+            status: { const: held }

@@ -2,7 +2,7 @@
 
 위치 기반 익명·휘발 메모 앱. pnpm 모노레포: `apps/mobile`(Expo), `apps/api`(Express + Drizzle), `packages/shared`.
 
-서비스 규칙은 `docs/product-baseline.md`, 협업 규칙은 `CONTRIBUTING.md`를 따른다.
+서비스 규칙은 `docs/decisions/mvp-policies.md`, 협업 규칙은 `CONTRIBUTING.md`를 따른다. `docs/product-baseline.md`는 설계 배경 자료다. DB 구조는 `docs/architecture/`, API는 `docs/api/openapi.yaml`에 있다.
 
 ## 명령어
 
@@ -15,7 +15,8 @@
 
 - 원본 GPS 좌표를 DB와 로그에 저장하지 않는다. 메모에는 격자 ID만 저장한다.
 - 로그에 요청 본문, 쿼리스트링, 좌표를 넣지 않는다. 로그 메시지 문자열에도 넣지 않는다.
-- 메모 길이, 공개 시간, 격자 크기, 판정 단계 값은 `packages/shared`에 정의된 것만 사용한다.
+- 메모 길이, 공개 시간, 격자 크기, 판정 단계 값은 `packages/shared`에 정의된 것만 사용한다. 팀 미확정 값은 `PROVISIONAL`에 둔다.
+- 좌표와 격자 ID는 POST 본문으로만 받는다. URL 경로와 쿼리스트링에 넣지 않는다.
 - 판정이 `publish`가 아닌 메모는 공개하지 않는다. 검토가 지연되어도 자동 공개하지 않는다.
 - 친구, DM처럼 지속적인 관계를 전제로 하는 기능을 추가하지 않는다.
 

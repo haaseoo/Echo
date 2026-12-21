@@ -4,3 +4,6 @@ apps/mobile/android
 apps/mobile/ios
 apps/mobile/.expo
 apps/mobile/expo-env.d.ts
+docs/brand/tokens/
+# 오픈스트리트맵에서 만든 지하철 데이터 (한 줄에 노선 하나)
+apps/mobile/src/lib/korea-subway.ts
