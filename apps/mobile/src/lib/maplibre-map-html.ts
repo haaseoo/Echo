@@ -1,5 +1,6 @@
 import { Color } from '@/constants/theme';
 import { DISTRICT_LABELS } from '@/lib/korea-district-labels';
+import { LANDMARKS, type LandmarkKind } from '@/lib/korea-landmarks';
 import { SUBWAY_LINES, SUBWAY_STATIONS } from '@/lib/korea-subway';
 
 /**
@@ -32,16 +33,43 @@ export const MAP_COLORS = {
   school: '#E2EAF6',
   hospital: '#F7E2E6',
   sports: '#DDEFD8',
-  /** 건물은 연한 회색을 반투명하게 그려 아래 구역 색이 비치게 하고, 테두리만 조금 더 진하게 그립니다. */
-  building: '#A8A8A8',
-  buildingOutline: '#D2D2D0',
   /** 지하철역 동그라미 테두리. 노선은 호선별 공식 색(korea-subway.ts)으로 그립니다. */
   station: '#5A5A5A',
   road: '#FFFFFF',
   roadMajor: '#FBE9AE',
   label: '#9E9E9E',
   poi: '#6B6B6B',
+  /** 랜드마크·국보: 그림 아이콘은 중간 회색, 이름은 일반 장소보다 조금 진한 굵은 글씨로 씁니다. */
+  landmark: '#555555',
+  landmarkIcon: '#8C9199',
 } as const;
+
+/**
+ * 랜드마크 그림 아이콘(네이버 지도처럼 단순한 회색 실루엣). 48px로 그려 pixelRatio 2(화면에서 24pt)로 넣습니다.
+ * 지도가 아이콘을 처음 찾을 때(styleimagemissing) 이미지로 바꿔 추가합니다.
+ */
+export const LANDMARK_ICONS: Record<LandmarkKind, string> = (() => {
+  const svg = (body: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="${MAP_COLORS.landmarkIcon}" stroke="${MAP_COLORS.ground}" stroke-width="0.6" stroke-linejoin="round">${body}</svg>`;
+  return {
+    // 한옥 지붕 건물: 끝이 위로 들린 처마 + 기둥 셋 + 기단
+    heritage: svg(
+      '<path d="M1.4 7.6c1.6 1.2 3.4 1.5 5.2 1.1C8.8 8.1 10.6 6.3 12 4c1.4 2.3 3.2 4.1 5.4 4.7 1.8.4 3.6.1 5.2-1.1l-1.5 3.6H2.9z"/><rect x="5.2" y="11.3" width="13.6" height="1.9"/><rect x="6.3" y="13.2" width="2.2" height="5.6"/><rect x="10.9" y="13.2" width="2.2" height="5.6"/><rect x="15.5" y="13.2" width="2.2" height="5.6"/><rect x="3.6" y="18.8" width="16.8" height="2.4" rx="0.5"/>',
+    ),
+    // 석탑: 지붕돌 세 층 + 기단
+    stone: svg(
+      '<rect x="11" y="1.8" width="2" height="3.2"/><path d="M6.8 5h10.4l-1.2 2.2H8z"/><rect x="9.2" y="7.2" width="5.6" height="2.4"/><path d="M5.8 9.6h12.4l-1.2 2.2H7z"/><rect x="8.6" y="11.8" width="6.8" height="2.6"/><path d="M4.8 14.4h14.4l-1.2 2.2H6z"/><rect x="5.6" y="16.6" width="12.8" height="4.6" rx="0.5"/>',
+    ),
+    // 타워: 안테나 + 전망대 + 기둥 + 받침
+    tower: svg(
+      '<rect x="11.2" y="1.5" width="1.6" height="5"/><path d="M8.2 6.5h7.6l-1.2 3.2H9.4z"/><path d="M10.4 9.7h3.2l1.1 9.1H9.3z"/><rect x="6.5" y="18.8" width="11" height="2.4" rx="0.5"/>',
+    ),
+    // 그 밖의 장소: 박공 지붕 + 기둥 넷
+    place: svg(
+      '<path d="M12 2.8l9.2 4.8H2.8z"/><rect x="3.8" y="8.4" width="16.4" height="1.6"/><rect x="5.2" y="10.6" width="2" height="7"/><rect x="9" y="10.6" width="2" height="7"/><rect x="13" y="10.6" width="2" height="7"/><rect x="16.8" y="10.6" width="2" height="7"/><rect x="2.8" y="18.2" width="18.4" height="2.8" rx="0.5"/>',
+    ),
+  };
+})();
 
 /** 멀어서 열 수 없는 메모 핀의 회색 바탕 (피그마 Pin/locked) */
 const MEMO_PIN_LOCKED = '#DCDCD8';
@@ -118,6 +146,32 @@ function placeLabel(
   };
 }
 
+function landmarkLayer(id: string, rank: 1 | 2, minzoom: number) {
+  return {
+    id,
+    type: 'symbol',
+    source: 'landmarks',
+    minzoom,
+    filter: ['==', ['get', 'rank'], rank],
+    layout: {
+      'icon-image': ['concat', 'landmark-', ['get', 'kind']],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 1],
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11.5, 15, 12.5],
+      'text-anchor': 'top',
+      'text-offset': [0, 1],
+      'text-max-width': 7,
+      'text-padding': 4,
+    },
+    paint: {
+      'text-color': MAP_COLORS.landmark,
+      'text-halo-color': MAP_COLORS.ground,
+      'text-halo-width': 1.5,
+    },
+  };
+}
+
 export function buildMapStyle() {
   const name = NAME;
   return {
@@ -145,6 +199,18 @@ export function buildMapStyle() {
             type: 'Feature',
             properties: { colour },
             geometry: { type: 'MultiLineString', coordinates: paths },
+          })),
+        },
+      },
+      // 랜드마크·국보: 지도 타일에는 궁궐 같은 큰 장소 이름이 없어 따로 둔 위치(korea-landmarks.ts)로 그립니다.
+      landmarks: {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: LANDMARKS.map(([name, kind, rank, longitude, latitude]) => ({
+            type: 'Feature',
+            properties: { name, kind, rank },
+            geometry: { type: 'Point', coordinates: [longitude, latitude] },
           })),
         },
       },
@@ -201,30 +267,7 @@ export function buildMapStyle() {
           ],
         },
       },
-      {
-        // 건물: 동네 단위로 확대했을 때만 바닥 모양을 반투명하게 보여 줍니다.
-        id: 'building',
-        type: 'fill',
-        source: 'openmaptiles',
-        'source-layer': 'building',
-        minzoom: 14.5,
-        paint: {
-          'fill-color': MAP_COLORS.building,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.22],
-        },
-      },
-      {
-        id: 'building-outline',
-        type: 'line',
-        source: 'openmaptiles',
-        'source-layer': 'building',
-        minzoom: 15,
-        paint: {
-          'line-color': MAP_COLORS.buildingOutline,
-          'line-width': 0.6,
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, 1],
-        },
-      },
+      // 건물은 그리지 않습니다(2026-12-13). 작은 회색 네모가 많으면 어지러워, 큰 장소는 랜드마크 아이콘으로 보여 줍니다.
       {
         id: 'road',
         type: 'line',
@@ -370,6 +413,9 @@ export function buildMapStyle() {
       },
       placeLabel('suburb-label', ['suburb'], { min: 12, max: 16, size: 12 }),
       placeLabel('neighbourhood-label', ['quarter', 'neighbourhood'], { min: 14, size: 12 }),
+      // 랜드마크는 맨 위에 두어 다른 이름과 겹칠 때 먼저 보이게 합니다. 국보 등(rank 2)은 더 확대해야 보입니다.
+      landmarkLayer('landmark-major', 1, 11),
+      landmarkLayer('landmark-minor', 2, 14.5),
     ],
   };
 }
@@ -462,6 +508,17 @@ export function buildMapLibreMapHtml(): string {
       attributionControl: { compact: true },
     });
     map.touchZoomRotate.disableRotation();
+    // 랜드마크 그림 아이콘: 지도가 처음 찾을 때 SVG를 이미지로 바꿔 넣습니다.
+    var LANDMARK_ICONS = ${JSON.stringify(LANDMARK_ICONS)};
+    map.on('styleimagemissing', function (event) {
+      var svg = LANDMARK_ICONS[event.id.replace('landmark-', '')];
+      if (!svg || event.id.indexOf('landmark-') !== 0) return;
+      var image = new Image(48, 48);
+      image.onload = function () {
+        if (!map.hasImage(event.id)) map.addImage(event.id, image, { pixelRatio: 2 });
+      };
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
 
     var dot = document.createElement('div');
     dot.className = 'my-location';
