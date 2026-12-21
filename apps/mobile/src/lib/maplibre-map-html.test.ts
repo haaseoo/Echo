@@ -9,32 +9,35 @@ import {
 } from './maplibre-map-html';
 
 describe('시안 지도 (MapLibre)', () => {
-  it('바탕은 지도 색(밝은 땅, 연두 공원, 흰 길, 노란 큰길)으로 그린다', () => {
+  it('바탕은 지도 색(무채색 땅, 연두 공원, 테두리 있는 흰 길, 살구색 고속도로)으로 그린다', () => {
     const layers = buildMapStyle().layers;
     const paint = (id: string) => layers.find((layer) => layer.id === id)?.paint;
     expect(paint('ground')).toEqual({ 'background-color': MAP_COLORS.ground });
     expect(paint('park')).toEqual({ 'fill-color': MAP_COLORS.park });
-    // 건물은 그리지 않는다
-    expect(layers.some((layer) => 'source-layer' in layer && layer['source-layer'] === 'building')).toBe(false);
+    // 건물은 크게 확대했을 때만 그린다
+    const building = layers.find((layer) => layer.id === 'building');
+    expect(building?.minzoom).toBeGreaterThanOrEqual(15);
+    // 장소 이름: 먹고 마시는 곳만 주황
+    expect(JSON.stringify(layers.find((layer) => layer.id === 'poi-label')?.paint)).toContain(MAP_COLORS.food);
     const landuse = JSON.stringify(paint('landuse'));
     expect(landuse).toContain(`"school","${MAP_COLORS.school}"`);
     expect(landuse).not.toContain('"commercial"');
+    expect(landuse).not.toContain('"residential"');
     expect(paint('road')).toMatchObject({
-      'line-color': [
-        'match',
-        ['get', 'class'],
-        ['motorway', 'trunk', 'primary'],
-        MAP_COLORS.roadMajor,
-        MAP_COLORS.road,
-      ],
+      'line-color': ['match', ['get', 'class'], 'motorway', MAP_COLORS.roadMajor, MAP_COLORS.road],
     });
+    // 테두리는 길 아래에 깐다
+    const ids = layers.map((layer) => layer.id);
+    expect(ids.indexOf('road-casing')).toBeLessThan(ids.indexOf('road'));
   });
 
-  it('지하철은 호선별 색으로 그리고, 축소해도 역을 보여 준다', () => {
+  it('지하철은 호선별 색으로 그리고, 넓게 볼 때는 숨긴다', () => {
     const style = buildMapStyle();
     const layer = (id: string) => style.layers.find((item) => item.id === id);
     expect(layer('subway')?.paint).toMatchObject({ 'line-color': ['get', 'colour'] });
-    expect(layer('subway-station')?.minzoom).toBeLessThanOrEqual(10);
+    expect(layer('subway')?.minzoom).toBe(13);
+    expect(layer('subway-station')?.minzoom).toBe(13);
+    expect(layer('subway-station-label')?.minzoom).toBeGreaterThanOrEqual(13);
     const lines = style.sources['subway-lines'].data.features;
     const seven = lines.find((line) => line.properties.colour === '#6E7E31');
     expect(seven).toBeDefined();
